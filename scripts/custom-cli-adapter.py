@@ -294,6 +294,13 @@ def git_status(repo, relative):
                       env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"}).stdout.strip()
 
 
+def git_head_ref(repo):
+    result = git_output(repo, "symbolic-ref", "--quiet", "HEAD", check=False)
+    if result.returncode not in (0, 1):
+        raise RouteError("cannot resolve the task commit reference")
+    return result.stdout.strip() or "HEAD"
+
+
 def repo_file(repo, value, label, allow_missing=False):
     candidate = Path(value)
     if not candidate.is_absolute():
@@ -409,11 +416,16 @@ def claim_attempt(args):
         elif args.retry_claim:
             raise RouteError("no prior failed claim matches the requested retry")
         baseline = [file_state(repo, path) for path in args.write_path]
+        for item in baseline:
+            protect_coordinator_file(repo / item["path"])
         if previous and baseline != previous.get("write_paths"):
             raise RouteError("the previous write scope has not been reconciled to its saved baseline")
         head_sha = git_output(repo, "rev-parse", "HEAD").stdout.strip()
+        head_ref = git_head_ref(repo)
         if previous and head_sha != previous.get("head_sha"):
             raise RouteError("repository head changed since the failed attempt; reconcile before retrying")
+        if previous and head_ref != previous.get("head_ref", head_ref):
+            raise RouteError("repository checkout changed since the failed attempt; reconcile before retrying")
         claim_id = uuid.uuid4().hex
         attempt_dir = attempt_root / claim_id
         attempt_dir.mkdir(mode=0o700)
@@ -428,6 +440,7 @@ def claim_attempt(args):
             "configuration_sha256": config_digest,
             "executable_sha256": resolution["sha256"],
             "head_sha": head_sha,
+            "head_ref": head_ref,
             "write_paths": baseline,
             "state": "active",
             "attempt_dir": str(attempt_dir),
@@ -455,6 +468,42 @@ def update_claim_locked(claim_path, routing_root, role, work_item, updater):
         updater(claim)
         write_json(claim_path, claim)
     return claim
+
+
+def authorize_documentation(args):
+    repo = canonical_directory(args.repo, "repository")
+    routing_root = routing_root_for(repo)
+    claim_path = claim_file_for(routing_root, "implementer", args.work_item)
+    scope = argparse.Namespace(role="implementer", sandbox=ROLE_MODES["implementer"],
+                               write_path=[repo / path for path in args.path], protected_path=[])
+    _, paths, _ = role_permissions(scope, repo, routing_root)
+
+    def update(claim):
+        run = claim.get("stages", {}).get("run", {})
+        if (claim["claim_id"] != args.claim_id or claim["state"] != "active"
+                or run.get("status") != "complete" or claim["repo"] != str(repo)):
+            raise RouteError("documentation authorization requires the current completed implementer run")
+        verify_saved_execution_boundaries(claim)
+        if git_output(repo, "rev-parse", "HEAD").stdout.strip() != claim["head_sha"]:
+            raise RouteError("repository head changed before documentation authorization")
+        if "head_ref" in claim and git_head_ref(repo) != claim["head_ref"]:
+            raise RouteError("repository checkout changed before documentation authorization")
+        original = {item["path"]: item for item in claim["write_paths"]}
+        completed = {item["path"]: item for item in run["post_baseline"]}
+        authorized = claim.setdefault("documentation_baseline", {})
+        for path in paths:
+            current = file_state(repo, path)
+            relative = current["path"]
+            if relative in authorized:
+                continue
+            if (not original.get(relative, current)["clean_at_claim"]
+                    or (relative in original and current != completed.get(relative))):
+                raise RouteError(f"documentation path has unreviewed changes: {relative}")
+            authorized[relative] = current
+
+    claim = update_claim_locked(claim_path, routing_root, "implementer", args.work_item, update)
+    print(json.dumps({"claim_id": claim["claim_id"], "paths": sorted(claim["documentation_baseline"])}))
+    return 0
 
 
 def authorize_stage(args):
@@ -669,6 +718,8 @@ def run_claimed_driver(args):
             raise RouteError("launch authorization is stale, consumed, or unbound")
         if git_output(repo, "rev-parse", "HEAD").stdout.strip() != claim.get("head_sha"):
             raise RouteError("repository head changed after claim; refusing launch")
+        if "head_ref" in claim and git_head_ref(repo) != claim["head_ref"]:
+            raise RouteError("repository checkout changed after claim; refusing launch")
         current = [file_state(repo, item["path"]) for item in claim.get("write_paths", [])]
         if current != stage.get("baseline"):
             raise RouteError("write-scope baseline changed at launch; refusing to start the wrapper")
@@ -809,6 +860,7 @@ def approved_commit_entries(repo, claim, commit):
     baseline = {item["path"]: item for item in claim["write_paths"]}
     reviewed = {item["path"]: item for item in claim["stages"]["run"].get("post_baseline", [])}
     saved_entries = claim.get("pending_commit_entries")
+    documentation = claim.get("documentation_baseline", {})
     check_filemode = git_output(repo, "config", "--type=bool", "--default=true", "--get", "core.filemode").stdout.strip() == "true"
     entries = {}
     for item in paths:
@@ -817,9 +869,21 @@ def approved_commit_entries(repo, claim, commit):
         relative = item["path"]
         if not isinstance(relative, str) or Path(relative).is_absolute() or ".." in Path(relative).parts:
             raise RouteError("commit path must be a repository-relative task path")
-        if relative not in baseline or not baseline[relative]["clean_at_claim"]:
-            raise RouteError("commit path was not cleanly captured at claim time; reconcile before committing")
-        executable = reviewed.get(relative, {}).get("worktree_executable")
+        if relative in documentation:
+            before = documentation[relative]
+            current = file_state(repo, relative)
+            executable = bool(before["worktree_executable"])
+            if current["worktree_executable"] != executable:
+                raise RouteError(f"approved documentation must preserve its executable mode: {relative}")
+            if (current["index_entry"] != before["index_entry"]
+                    and not (saved_entries and relative in saved_entries
+                             and index_matches_commit_entry(repo, relative, saved_entries[relative]))):
+                raise RouteError(f"documentation index changed after authorization: {relative}")
+        else:
+            if relative not in baseline or not baseline[relative]["clean_at_claim"]:
+                raise RouteError("commit path was not cleanly captured at claim time; reconcile before committing")
+            before = baseline[relative]
+            executable = reviewed.get(relative, {}).get("worktree_executable")
         if type(executable) is not bool:
             raise RouteError("reviewed task path lacks worktree mode evidence")
         path = repo_file(repo, relative, "commit task path")
@@ -831,7 +895,7 @@ def approved_commit_entries(repo, claim, commit):
         if saved_entries is None:
             verify_git_execution(repo, (relative,))
             blob = git_output_bytes(repo, "hash-object", f"--path={relative}", "--stdin", input_bytes=content)
-            index_entry = baseline[relative]["index_entry"]
+            index_entry = before["index_entry"]
             if check_filemode or not index_entry:
                 mode = "100755" if check_filemode and executable else "100644"
             else:
@@ -849,19 +913,34 @@ def index_matches_commit_entry(repo, relative, entry):
     return "\0" not in index and index.partition("\t")[0] == f"{entry['mode']} {entry['oid']} 0"
 
 
-def stage_approved_commit(repo, entries, message, expected_head):
+def stage_approved_commit(repo, entries, message, expected_head, target):
+    if git_head_ref(repo) != target:
+        raise RouteError("repository checkout changed before task commit; claim remains pending")
     current_head = git_output(repo, "rev-parse", "HEAD").stdout.strip()
     if current_head != expected_head:
         return recover_commit(repo, expected_head, entries)
+    if not target.startswith("refs/heads/"):
+        raise RouteError("automatic task commits require an attached local branch")
     paths_only = sorted(entries)
     verify_git_execution(repo, paths_only, commit=True)
+    for relative, entry in entries.items():
+        previous = git_output(repo, "ls-tree", "-z", expected_head, "--", relative).stdout
+        if previous.partition("\t")[0] == f"{entry['mode']} blob {entry['oid']}":
+            raise RouteError(f"approved commit contains an unchanged task path: {relative}")
     git_output(repo, "add", "--", *paths_only)
     for relative, entry in entries.items():
         if not index_matches_commit_entry(repo, relative, entry):
             raise RouteError("task index differs from the pending commit intent")
-    if git_output(repo, "rev-parse", "HEAD").stdout.strip() != expected_head:
-        raise RouteError("repository head moved before task commit; claim remains pending")
-    git_output(repo, "commit", "--only", "-m", message, "--", *paths_only)
+    with tempfile.TemporaryDirectory(prefix="commit-index-", dir=routing_root_for(repo)) as directory:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(directory) / "index")}
+        git_output(repo, "read-tree", expected_head, env=env)
+        for relative, entry in entries.items():
+            git_output(repo, "update-index", "--add", "--cacheinfo", entry["mode"], entry["oid"], relative, env=env)
+        tree = git_output(repo, "write-tree", env=env).stdout.strip()
+    commit = git_output(repo, "commit-tree", tree, "-p", expected_head, "-m", message).stdout.strip()
+    if git_head_ref(repo) != target:
+        raise RouteError("repository checkout changed before task commit; claim remains pending")
+    git_output(repo, "update-ref", "--no-deref", "-m", f"commit: {message.splitlines()[0]}", target, commit, expected_head)
     return recover_commit(repo, expected_head, entries)
 
 
@@ -948,8 +1027,14 @@ def validate_run_evidence(repo, claim, report_source, report_digest, entries, pe
     current = [file_state(repo, item["path"]) for item in claim["write_paths"]]
     if not isinstance(before, list) or len(before) != len(current):
         raise RouteError("completed run lacks its full write-scope evidence")
+    documentation = claim.get("documentation_baseline", {})
+    for path, recorded in documentation.items():
+        if path not in entries and file_state(repo, path) != recorded:
+            raise RouteError(f"changed authorized documentation must be included in the reviewed commit: {path}")
     for recorded, live in zip(before, current):
         if recorded == live:
+            continue
+        if live["path"] in documentation and live["path"] in entries:
             continue
         if (not pending or live["path"] not in entries or recorded["path"] != live["path"]
                 or recorded["exists"] != live["exists"]
@@ -1027,12 +1112,14 @@ def finalize_attempt(intent_path):
         claim["pending_finalization"] = identity
         if entries:
             claim["pending_commit_entries"] = entries
+            if "head_ref" not in claim:
+                claim["head_ref"] = git_head_ref(repo)
         for stage in claim.get("stages", {}).values():
             if stage.get("status") == "ready":
                 stage["status"] = "cancelled"
         write_json(claim_path, claim)
         if entries:
-            commit_id = stage_approved_commit(repo, entries, commit_intent["message"], intent["expected_head"])
+            commit_id = stage_approved_commit(repo, entries, commit_intent["message"], intent["expected_head"], claim["head_ref"])
         else:
             commit_id = None
         report = promote_report(attempt_dir, intent["report"], intent["outcome"])
@@ -1060,6 +1147,13 @@ def is_within(path, parent):
         return False
 
 
+def protect_coordinator_file(path):
+    helper = Path(__file__).resolve()
+    for protected in (helper, helper.with_name("custom-cli-container-entry.py").resolve()):
+        if path == protected or (path.is_file() and protected.is_file() and path.samefile(protected)):
+            raise RouteError(f"authorized write path overlaps the coordinator runtime: {path}")
+
+
 def role_permissions(args, repo, routing_root):
     expected_mode = ROLE_MODES.get(args.role)
     if expected_mode is None:
@@ -1078,6 +1172,7 @@ def role_permissions(args, repo, routing_root):
     for value in args.write_path:
         candidate = Path(value)
         path = canonical_file(candidate, "authorized write path") if candidate.exists() else canonical_new_file(candidate, repo)
+        protect_coordinator_file(path)
         if not is_within(path, repo):
             raise RouteError("authorized write paths must stay inside the repository")
         if any(is_within(path, root) or path == root for root in protected):
@@ -1236,7 +1331,8 @@ def identify_adapter(args):
     return {"route": args.lane, "identity_sha256": digest}
 
 
-def sandbox_profile(writable_paths, report_dir, runtime_tmp, protected_paths, routing_root):
+def sandbox_profile(writable_paths, report_dir, runtime_tmp, protected_paths, routing_root, *,
+                    private_read_roots=(), readable_files=()):
     writable_paths = [Path(path).resolve() for path in writable_paths]
     scratch_dirs = [Path(runtime_tmp).resolve(strict=True)]
     if report_dir is not None:
@@ -1252,6 +1348,12 @@ def sandbox_profile(writable_paths, report_dir, runtime_tmp, protected_paths, ro
         "(allow sysctl-read)",
         "(allow network-outbound)",
     ]
+    for root in private_read_roots:
+        lines.append(f"(deny file-read-data (subpath {json.dumps(str(root))}))")
+    if private_read_roots:
+        lines.append(f"(allow file-read-data (subpath {json.dumps(str(runtime_tmp.parent))}))")
+    for path in readable_files:
+        lines.append(f"(allow file-read-data (literal {json.dumps(str(path))}))")
     for path in writable_paths:
         lines.append(f"(allow file-write-create file-write-data (literal {json.dumps(str(path))}))")
     for directory in scratch_dirs:
@@ -1595,9 +1697,18 @@ def run_container(action, args, repo, runtime_root, resolution, mode, write_path
     guest = argparse.Namespace(**vars(args))
     guest.repo = Path("/dev-flow-work")
     guest.report = Path("/dev-flow-output/report.md")
+    input_mounts = []
     if action == "run":
         shutil.copy2(args.brief, control / "brief")
         guest.brief = Path("/dev-flow-control/brief")
+        for index, source in enumerate(args.input_path):
+            relative = source.relative_to(repo)
+            snapshot = control / f"input-{index}"
+            shutil.copyfile(source, snapshot)
+            destination = workspace / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.touch(exist_ok=False)
+            input_mounts.extend(("--mount", container_mount(snapshot, guest.repo / relative)))
     guest_paths = [guest.repo / path.relative_to(repo) for path in write_paths]
     argv = launch_argv(action, {**resolution, "executable": "/dev-flow-control/launcher"}, guest,
                        mode, settings_digest, -1, guest_paths)
@@ -1609,6 +1720,7 @@ def run_container(action, args, repo, runtime_root, resolution, mode, write_path
         "--mount", container_mount(workspace, guest.repo, readonly=not writable),
         "--mount", container_mount(control, "/dev-flow-control"),
         "--mount", container_mount(output, "/dev-flow-output", readonly=not writable),
+        *input_mounts,
         "--workdir", str(guest.repo), "--entrypoint", "python3", image, "-I", "-B", "/dev-flow-control/entry.py", *argv,
     ]).stdout.strip()
     if not re.fullmatch(r"[0-9a-f]{64}", container_id):
@@ -1766,6 +1878,21 @@ def invoke_adapter(action, args, record_launch, expected_identity, baseline):
     receipt_path = validate_receipt_path(args.receipt, action == "run", report_dir, routing_root)
     if action == "run":
         args.brief = canonical_file(args.brief, "worker brief")
+        inputs = set()
+        for value in args.input_path:
+            source = repo_file(repo, value, "worker input")
+            parts = source.relative_to(repo).parts
+            feature_document = len(parts) >= 4 and parts[2] in {"specs", "plans"}
+            frozen_input = (len(parts) >= 8 and parts[2] == ".routing" and parts[6] == "inputs"
+                            and parts[3] not in {"attempts", "claims", "locks"})
+            if parts[:2] != ("docs", "features") or not (feature_document or frozen_input):
+                raise RouteError("worker inputs must be specs, plans, or frozen review batch inputs")
+            if source in write_paths:
+                raise RouteError("read-only worker inputs cannot overlap the write scope")
+            inputs.add(source)
+        args.input_path = sorted(inputs)
+    elif args.input_path:
+        raise RouteError("worker inputs are only available during run")
     if report.exists():
         raise RouteError("worker report destination already exists; use a fresh dedicated report path")
     config_hash = configuration_identity(config, adapter)
@@ -1862,7 +1989,15 @@ def invoke_adapter(action, args, record_launch, expected_identity, baseline):
 
         writable_paths = write_paths
         writable_report_dir = report_dir if action == "run" and args.role != "reviewer" else None
-        profile = sandbox_profile(writable_paths, writable_report_dir, runtime_tmp, protected_paths, routing_root)
+        private_read_roots = ()
+        readable_files = ()
+        if args.role == "reviewer":
+            private_read_roots = (routing_root, (repo / "docs/features/.review").resolve())
+            readable_files = (executable, *args.input_path)
+            if action == "run":
+                readable_files += (args.brief,)
+        profile = sandbox_profile(writable_paths, writable_report_dir, runtime_tmp, protected_paths, routing_root,
+                                  private_read_roots=private_read_roots, readable_files=readable_files)
         verify_sandbox(routing_root)
         timed_out = False
         with tempfile.NamedTemporaryFile("w", suffix=".sb", encoding="utf-8", dir=str(runtime_root)) as profile_file:
@@ -1965,6 +2100,11 @@ def main(argv=None):
     claim_parser.add_argument("--expected-identity", help="pin the reviewer claim to the saved review batch identity")
     finalize_parser = subparsers.add_parser("finalize", help="apply or recover one approved attempt disposition")
     finalize_parser.add_argument("--intent", required=True)
+    documentation_parser = subparsers.add_parser("authorize-documentation", help="capture approved documentation before editing")
+    documentation_parser.add_argument("--repo", required=True)
+    documentation_parser.add_argument("--work-item", required=True)
+    documentation_parser.add_argument("--claim-id", required=True)
+    documentation_parser.add_argument("--path", action="append", required=True)
     for command in ("authorize-stage", "bind-driver", "release-driver", "settle-stage"):
         control_parser = subparsers.add_parser(command)
         control_parser.add_argument("--repo", required=True)
@@ -1992,6 +2132,7 @@ def main(argv=None):
     driver_parser.add_argument("--authorization-id", required=True)
     driver_parser.add_argument("--barrier-timeout", type=float, default=30.0)
     driver_parser.add_argument("--brief")
+    driver_parser.add_argument("--input-path", action="append", default=[])
     for action in ("probe", "run"):
         invocation_parser = subparsers.add_parser(action, help=f"{action} a verified custom CLI adapter")
         invocation_parser.add_argument("--config", required=True)
@@ -2015,6 +2156,8 @@ def main(argv=None):
             return claim_attempt(args)
         elif args.command == "finalize":
             return finalize_attempt(args.intent)
+        elif args.command == "authorize-documentation":
+            return authorize_documentation(args)
         elif args.command == "authorize-stage":
             return authorize_stage(args)
         elif args.command == "bind-driver":

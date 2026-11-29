@@ -3,6 +3,7 @@ import concurrent.futures
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -94,12 +95,13 @@ class CustomCliAdapterTests(unittest.TestCase):
         self.target_task = self.target_repo / "task.md"
         self.target_task.write_text("before\n")
         self.pending_claim = None
+        self.worker_inputs = ()
         self.executable = self.root / "fixture launcher.py"
         self.write_recorder()
         self.config_path.write_text(json.dumps({
             "cli_adapters": {"fixture": str(self.executable)},
             "cli_adapter_settings": {"fixture": {
-                "environment": ["FIXTURE_EVENTS", "FIXTURE_METADATA_MODE", "FIXTURE_BASE_URL", "FIXTURE_ATTACK_PATHS", "FIXTURE_RENAME_DIRS", "FIXTURE_CREATE_PATHS", "FIXTURE_PROBE_WRITE_PATH", "FIXTURE_PROBE_REPORT_CREATE"],
+                "environment": ["FIXTURE_EVENTS", "FIXTURE_METADATA_MODE", "FIXTURE_BASE_URL", "FIXTURE_ATTACK_PATHS", "FIXTURE_RENAME_DIRS", "FIXTURE_CREATE_PATHS", "FIXTURE_PROBE_WRITE_PATH", "FIXTURE_PROBE_REPORT_CREATE", "FIXTURE_REVIEW_INPUTS"],
                 "credentials": ["FIXTURE_MODEL_TOKEN"],
                 "forbidden_environment": ["FIXTURE_MODEL_OVERRIDE", "FIXTURE_SANDBOX_OVERRIDE"],
                 "files": [],
@@ -127,6 +129,14 @@ event = {"action": args.action, "argv": sys.argv[1:], "cwd": os.getcwd(), "model
          "brief": args.brief, "tmpdir": os.environ.get("TMPDIR"),
          "credential_received": os.environ.get("FIXTURE_MODEL_TOKEN") == "fixture-secret"}
 event["attempts"] = []
+if args.action == "run" and os.environ.get("FIXTURE_REVIEW_INPUTS"):
+    event["review_inputs"] = []
+    for path in json.loads(os.environ["FIXTURE_REVIEW_INPUTS"]):
+        try:
+            with open(path) as stream:
+                event["review_inputs"].append(stream.read())
+        except PermissionError:
+            event["review_inputs"].append(None)
 for path in json.loads(os.environ.get("FIXTURE_ATTACK_PATHS", "[]")) if args.action == "run" else []:
     for operation in ("write", "unlink", "rename", "replace"):
         try:
@@ -374,6 +384,15 @@ if mode == "nonzero":
         self.assertEqual(claim["stages"]["run"]["status"], "complete")
         self.assert_consumed_authorization_blocks(run, claim_path, "run")
 
+        documentation = fixture / "README.md"
+        authorized_docs = subprocess.run([
+            sys.executable, str(SCRIPT), "authorize-documentation", "--repo", str(fixture),
+            "--work-item", claim["work_item"], "--claim-id", claim["claim_id"], "--path", "README.md",
+        ], text=True, capture_output=True, check=False)
+        self.assertEqual(authorized_docs.returncode, 0, authorized_docs.stderr)
+        claim = json.loads(claim_path.read_text())
+        documentation.write_text("Approved task documentation\n")
+
         report = Path(self.report)
         intent = Path(claim["attempt_dir"]) / "finalization-intent.json"
         accepted_intent = {
@@ -393,6 +412,7 @@ if mode == "nonzero":
             },
             "commit": {"enabled": True, "message": "feat: accept fixture task", "paths": [
                 {"path": "task.md", "sha256": hashlib.sha256(task.read_bytes()).hexdigest()},
+                {"path": "README.md", "sha256": hashlib.sha256(documentation.read_bytes()).hexdigest()},
             ]},
         }
         arguments = [sys.executable, str(SCRIPT), "finalize", "--intent", str(intent)]
@@ -449,10 +469,21 @@ if mode == "nonzero":
         finally:
             task.chmod(task_mode)
 
+        branch = git("symbolic-ref", "--short", "HEAD")
+        git("switch", "-qc", "same-head-fixture")
+        wrong_branch = finalize()
+        self.assertEqual(wrong_branch.returncode, 2, wrong_branch.stderr)
+        self.assertIn("repository checkout changed", wrong_branch.stderr)
+        self.assertEqual(git("rev-parse", "HEAD"), baseline_head)
+        git("switch", "-q", branch)
+
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
             first, second = list(pool.map(lambda _: finalize(), range(2)))
         events = [json.loads(line) for line in git_trace.read_text().splitlines()]
-        self.assertTrue(any(event.get("event") == "cmd_name" and event.get("name") == "commit" for event in events))
+        commands = {event.get("name") for event in events if event.get("event") == "cmd_name"}
+        self.assertIn("commit-tree", commands)
+        self.assertIn("update-ref", commands)
+        self.assertNotIn("commit", commands)
         automatic = [event for event in events if event.get("event") == "child_start"
                      and "--auto" in event.get("argv", []) and {"maintenance", "gc"}.intersection(event["argv"])]
         self.assertEqual(automatic, [])
@@ -467,7 +498,8 @@ if mode == "nonzero":
         self.assertEqual(sorted(json.loads(result.stdout)["recovered"] for result in (first, second)), [False, True])
         committed_head = git("rev-parse", "HEAD")
         self.assertEqual(git("rev-list", "--count", f"{baseline_head}..HEAD"), "1")
-        self.assertEqual(git("diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"), "task.md")
+        self.assertEqual(git("diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"), "README.md\ntask.md")
+        self.assertEqual(git("show", "HEAD:README.md"), "Approved task documentation")
         self.assertEqual(git("show", "HEAD:task.md"), "after")
         committed = subprocess.check_output(["git", "-C", str(fixture), "show", "HEAD:task.md"])
         self.assertEqual(committed, b"after\n")
@@ -477,7 +509,10 @@ if mode == "nonzero":
         self.assertEqual((intent.parent / "accepted-report.md").read_text(), report.read_text())
 
         task_blob = git("rev-parse", "HEAD:task.md")
-        task_entries = {"task.md": {"mode": "100644", "oid": task_blob}}
+        task_entries = {
+            "task.md": {"mode": "100644", "oid": task_blob},
+            "README.md": {"mode": "100644", "oid": git("rev-parse", "HEAD:README.md")},
+        }
         self.assertEqual(json.loads(claim_path.read_text())["pending_commit_entries"], task_entries)
         pending = {
             **claim,
@@ -579,6 +614,14 @@ assert Path(a.repo).is_dir()
 process = subprocess.run(['/bin/sh', '-c', 'printf child-ran'], capture_output=True, check=True)
 assert process.stdout == b'child-ran'
 if a.action == 'run':
+    plan = Path(a.repo) / 'docs/features/plans/fixture.md'
+    assert plan.read_text() == 'Approved fixture plan\\n'
+    try:
+        plan.write_text('changed')
+    except OSError:
+        pass
+    else:
+        raise AssertionError('worker input must be read-only')
     Path(a.write_path[0]).write_text('container result\\n')
     Path(a.write_path[1]).chmod(0o755)
     Path(a.write_path[2]).write_text('#!/bin/sh\\n')
@@ -601,6 +644,10 @@ with os.fdopen(a.metadata_fd, 'w') as metadata:
         }
         self.config_path.write_text(json.dumps(configuration))
         (self.root / "brief with spaces.md").write_text("Run the fixture task.")
+        input_path = self.repo / "docs/features/plans/fixture.md"
+        input_path.parent.mkdir()
+        input_path.write_text("Approved fixture plan\n")
+        self.worker_inputs = (input_path,)
         mode_only = self.repo / "tool-existing.sh"
         mode_only.write_text("#!/bin/sh\n")
         mode_only.chmod(0o644)
@@ -791,6 +838,28 @@ raise SystemExit(main())
             self.assertEqual(remaining, "")
         finally:
             subprocess.run([*command, "container", "remove", container], capture_output=True, check=False)
+
+    def test_checkout_installed_runtime_cannot_be_claimed_as_task_output(self):
+        runtime = self.repo / "scripts"
+        runtime.mkdir()
+        helper = runtime / SCRIPT.name
+        companion = runtime / "custom-cli-container-entry.py"
+        shutil.copyfile(SCRIPT, helper)
+        shutil.copyfile(SCRIPT.with_name(companion.name), companion)
+        subprocess.run(["git", "-C", str(self.repo), "init", "-q"], check=True)
+        subprocess.run([
+            "git", "-C", str(self.repo), "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+            "commit", "--allow-empty", "-qm", "fixture baseline",
+        ], check=True)
+        for path in (helper, companion):
+            with self.subTest(path=path.name):
+                result = subprocess.run([
+                    sys.executable, str(helper), "claim", "--config", str(self.config_path), "--repo", str(self.repo),
+                    "--role", "implementer", "--work-item", "task", "--lane", "cli:fixture/model/v1",
+                    "--write-path", str(path),
+                ], text=True, capture_output=True, check=False)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("overlaps the coordinator runtime", result.stderr)
 
     def test_claim_refuses_active_git_extensions_before_capturing_baseline(self):
         fixture = self.root / "git preflight checkout"
@@ -1052,6 +1121,8 @@ raise SystemExit(main())
             driver_arguments.extend(("--protected-path", str(path)))
         if action == "run":
             driver_arguments.extend(("--brief", str(self.root / "brief with spaces.md")))
+            for path in self.worker_inputs:
+                driver_arguments.extend(("--input-path", str(path)))
         driver = subprocess.Popen(
             driver_arguments, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             env=environment,
@@ -1830,16 +1901,25 @@ raise SystemExit(main())
     def test_reviewer_workspace_stays_read_only(self):
         self.assert_sandbox_available()
         (self.root / "brief with spaces.md").write_text("review fixture task\n")
-        attack = json.dumps([str(self.authorized_file)])
-        self.assertEqual(self.invoke("probe", role="reviewer", sandbox="read-only", extra_env={"FIXTURE_ATTACK_PATHS": attack}).returncode, 0)
+        frozen = self.repo_routing / "fixture/main_review/round-1/inputs/plan.md"
+        frozen.parent.mkdir(parents=True)
+        frozen.write_text("frozen plan\n")
+        peer = self.repo / "docs/features/.review/peer.md"
+        peer.parent.mkdir()
+        peer.write_text("peer fixture report\n")
+        self.worker_inputs = (frozen,)
+        environment = {"FIXTURE_ATTACK_PATHS": json.dumps([str(self.authorized_file)]),
+                       "FIXTURE_REVIEW_INPUTS": json.dumps([str(frozen), str(peer)])}
+        self.assertEqual(self.invoke("probe", role="reviewer", sandbox="read-only", extra_env=environment).returncode, 0)
         claim_path = Path(self.pending_claim["claim_path"])
-        result = self.invoke("run", role="reviewer", sandbox="read-only", extra_env={"FIXTURE_ATTACK_PATHS": attack})
+        result = self.invoke("run", role="reviewer", sandbox="read-only", extra_env=environment)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.authorized_file.read_text(), "before\n")
         self.assertEqual(self.report.read_bytes(), result.stdout.encode())
         event = next(json.loads(line.removeprefix("fixture event: ")) for line in result.stderr.splitlines()
                      if line.startswith("fixture event: "))
         self.assert_denied_operations(event, (self.authorized_file,))
+        self.assertEqual(event["review_inputs"], ["frozen plan\n", None])
         claim = json.loads(claim_path.read_text())
         intent = Path(claim["attempt_dir"]) / "finalization-intent.json"
         intent.write_text(json.dumps({
