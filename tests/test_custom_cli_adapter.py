@@ -346,7 +346,7 @@ if mode == "nonzero":
 
         def git(*arguments):
             result = subprocess.run(
-                ["git", "-C", str(fixture), *arguments], text=True,
+                ["git", "--literal-pathspecs", "-C", str(fixture), *arguments], text=True,
                 capture_output=True, check=False,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -355,21 +355,22 @@ if mode == "nonzero":
         git("init", "-q")
         git("config", "user.name", "Task Fixture")
         git("config", "user.email", "task-fixture@example.invalid")
-        task = fixture / "task.md"
-        unrelated = fixture / "unrelated.md"
+        task = fixture / "task[1].md"
+        unrelated = fixture / "task1.md"
         state = fixture / "docs/features/.feature-states/task.state.md"
         state.parent.mkdir(parents=True)
         task.write_text("before\n")
-        (fixture / ".gitattributes").write_text("task.md text eol=lf\n")
+        (fixture / ".gitattributes").write_text("*.md text eol=lf\n")
         git("config", "core.filemode", "true")
         git("config", "maintenance.auto", "true")
         unrelated.write_text("unrelated baseline\n")
         state.write_text("before checkpoint\n")
-        git("add", ".gitattributes", "task.md", "unrelated.md", "docs/features/.feature-states/task.state.md")
+        git("add", ".gitattributes", task.name, unrelated.name, "docs/features/.feature-states/task.state.md")
         git("commit", "-q", "-m", "fixture baseline")
         baseline_head = git("rev-parse", "HEAD")
         unrelated.write_text("user staged bytes\n")
-        git("add", "unrelated.md")
+        git("add", unrelated.name)
+        unrelated.write_text("user unstaged bytes\n")
 
         (self.root / "brief with spaces.md").write_text("Implement the fixture task.\n")
         environment = {"FIXTURE_METADATA_MODE": "crlf-run"}
@@ -411,7 +412,7 @@ if mode == "nonzero":
                 "content": "accepted task checkpoint\n",
             },
             "commit": {"enabled": True, "message": "feat: accept fixture task", "paths": [
-                {"path": "task.md", "sha256": hashlib.sha256(task.read_bytes()).hexdigest()},
+                {"path": task.name, "sha256": hashlib.sha256(task.read_bytes()).hexdigest()},
                 {"path": "README.md", "sha256": hashlib.sha256(documentation.read_bytes()).hexdigest()},
             ]},
         }
@@ -444,7 +445,7 @@ if mode == "nonzero":
         self.assertEqual(blocked_hook.returncode, 2, blocked_hook.stderr)
         self.assertIn("automatic commit cannot run configured Git hooks", blocked_hook.stderr)
         self.assertEqual(git("rev-parse", "HEAD"), baseline_head)
-        self.assertEqual(git("diff", "--cached", "--name-only"), "unrelated.md")
+        self.assertEqual(git("diff", "--cached", "--name-only"), unrelated.name)
         self.assertEqual(state.read_text(), "before checkpoint\n")
         git("config", "--unset", "core.hooksPath")
 
@@ -457,10 +458,10 @@ if mode == "nonzero":
         state.write_text("before checkpoint\n")
 
         task_mode = task.stat().st_mode & 0o777
-        content_status = git("status", "--porcelain=v1", "--", "task.md")
+        content_status = git("status", "--porcelain=v1", "--", task.name)
         task.chmod(task_mode | 0o100)
         try:
-            self.assertEqual(git("status", "--porcelain=v1", "--", "task.md"), content_status)
+            self.assertEqual(git("status", "--porcelain=v1", "--", task.name), content_status)
             changed_mode = finalize()
             self.assertEqual(changed_mode.returncode, 2, changed_mode.stderr)
             self.assertIn("reviewed write-scope evidence changed", changed_mode.stderr)
@@ -498,19 +499,20 @@ if mode == "nonzero":
         self.assertEqual(sorted(json.loads(result.stdout)["recovered"] for result in (first, second)), [False, True])
         committed_head = git("rev-parse", "HEAD")
         self.assertEqual(git("rev-list", "--count", f"{baseline_head}..HEAD"), "1")
-        self.assertEqual(git("diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"), "README.md\ntask.md")
+        self.assertEqual(git("diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"), f"README.md\n{task.name}")
         self.assertEqual(git("show", "HEAD:README.md"), "Approved task documentation")
-        self.assertEqual(git("show", "HEAD:task.md"), "after")
-        committed = subprocess.check_output(["git", "-C", str(fixture), "show", "HEAD:task.md"])
+        self.assertEqual(git("show", f"HEAD:{task.name}"), "after")
+        committed = subprocess.check_output(["git", "-C", str(fixture), "show", f"HEAD:{task.name}"])
         self.assertEqual(committed, b"after\n")
-        self.assertEqual(git("status", "--porcelain=v1", "--", "task.md"), "")
-        self.assertEqual(git("diff", "--cached", "--", "unrelated.md").count("user staged bytes"), 1)
+        self.assertEqual(git("status", "--porcelain=v1", "--", task.name), "")
+        self.assertEqual(git("show", f":{unrelated.name}"), "user staged bytes")
+        self.assertEqual(unrelated.read_text(), "user unstaged bytes\n")
         self.assertEqual(state.read_text(), "accepted task checkpoint\n")
         self.assertEqual((intent.parent / "accepted-report.md").read_text(), report.read_text())
 
-        task_blob = git("rev-parse", "HEAD:task.md")
+        task_blob = git("rev-parse", f"HEAD:{task.name}")
         task_entries = {
-            "task.md": {"mode": "100644", "oid": task_blob},
+            task.name: {"mode": "100644", "oid": task_blob},
             "README.md": {"mode": "100644", "oid": git("rev-parse", "HEAD:README.md")},
         }
         self.assertEqual(json.loads(claim_path.read_text())["pending_commit_entries"], task_entries)
@@ -581,12 +583,12 @@ if mode == "nonzero":
         # Construct a different candidate commit in this disposable repository.
         # Ignore worktree mode in porcelain so recovery has to verify the tree.
         task.chmod(task_mode | 0o100)
-        git("commit", "--amend", "--only", "-qm", "fixture candidate mode", "--", "task.md")
+        git("commit", "--amend", "--only", "-qm", "fixture candidate mode", "--", task.name)
         task.chmod(task_mode)
         git("config", "core.filemode", "false")
-        self.assertTrue(git("ls-tree", "HEAD", "--", "task.md").startswith("100755 "))
-        self.assertEqual(git("status", "--porcelain=v1", "--", "task.md"), "")
-        self.assertEqual(git("rev-parse", "HEAD:task.md"), task_blob)
+        self.assertTrue(git("ls-tree", "HEAD", "--", task.name).startswith("100755 "))
+        self.assertEqual(git("status", "--porcelain=v1", "--", task.name), "")
+        self.assertEqual(git("rev-parse", f"HEAD:{task.name}"), task_blob)
         candidate_head = git("rev-parse", "HEAD")
         claim_path.write_text(json.dumps(pending))
         state.write_text("before checkpoint\n")

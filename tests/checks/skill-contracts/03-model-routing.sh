@@ -449,6 +449,13 @@ if "codex exec --model" not in section(routing, "Thin-driver flow"):
     print("built-in-dispatch:missing-original-command")
 
 task_loop = section(Path("skills/execute-tasks/SKILL.md").read_text(), "Subagent dispatch")
+report_step = task_loop.partition("\n4. **Handle the report:**")[2].partition("\n5. **Review the task yourself**")[0]
+if not any(all(fragment in line for fragment in ("For a custom adapter", "`needs_context`", "`worker_failed`", "stop"))
+           for line in report_step.splitlines()):
+    print("custom-implementer:missing-terminal-report-handling")
+if not any("For other subagent lanes" in line and "one diagnostic recovery" in line
+           for line in report_step.splitlines()):
+    print("custom-implementer:diagnostic-recovery-not-scoped-to-other-lanes")
 review_step = task_loop.partition("\n5. **Review the task yourself**")[2].partition("\n6. **Commit**")[0]
 if "For a custom adapter" not in review_step or "#review-a-custom-implementer-result" not in review_step:
     print("custom-implementer:missing-pre-commit-review-pointer")

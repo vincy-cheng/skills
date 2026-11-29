@@ -16,17 +16,22 @@ done
 
 # The run index links each feat name to its sibling state file, and Resume
 # follows valid links directly before falling back to index recovery.
-index_link_errs=$(python3 -B - <<'PY'
+if index_link_errs=$(python3 -B - 2>&1 <<'PY'
 import re
 from pathlib import Path
 
 text = Path("skills/new-feature/SKILL.md").read_text()
-template = text.split("### Index file", 1)[1].split("## Resume", 1)[0]
-resume = text.split("## Resume", 1)[1].split("## Preflight", 1)[0]
+sections = re.search(r"^### Index file\n(.*?)^## Resume\n(.*?)^## Preflight\b", text, re.M | re.S)
+if sections is None:
+    raise SystemExit("index-link-check-missing-required-headings")
+template, resume = sections.groups()
 if not re.search(r"\| \[<feat-name>\]\(<feat-name>\.state\.md\) \|", template):
     print("index-template-no-relative-state-link")
 if not re.search(r"open the linked state file directly", resume, re.I):
     print("resume-does-not-open-linked-state-file")
 PY
-)
-[ -z "$index_link_errs" ] && ok "run index links names to sibling state files" || bad "run index links missing:$index_link_errs"
+); then
+  [ -z "$index_link_errs" ] && ok "run index links names to sibling state files" || bad "run index links missing:$index_link_errs"
+else
+  bad "run index link check could not run:$index_link_errs"
+fi
