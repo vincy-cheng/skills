@@ -30,7 +30,7 @@ Run each step before the next. Pause at the natural checkpoints (after spec, aft
 
 ## Context reuse
 
-Load only the current step’s required skills and references. Reuse unchanged guidance that is already in context. Reload a skill or reference when it changes, is unavailable, was lost after compaction, or its version cannot be established. Cached guidance never replaces live state reads, authorization checks, or evidence identity checks.
+Load only the current step’s required skills and references. Reuse unchanged guidance that is already in context. Reload a skill or reference when it changes, is unavailable, was lost after compaction, or its version cannot be established. Cached guidance never replaces live state reads, authorization checks, or evidence identity checks. During build, follow [project context and documentation guidance](../execute-tasks/SKILL.md#what-you-need-before-starting).
 
 In the existing role-selection step, recommend inline execution for small, tightly coupled work. Preserve saved roles, models, and execution modes.
 
