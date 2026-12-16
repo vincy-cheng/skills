@@ -14,6 +14,7 @@
 - The user-facing phases are define / build / verify / deliver. The internal 11-step gate table lives in [new-feature](../../skills/new-feature/SKILL.md). [The command wrapper](../../commands/new-feature.md) delegates to it.
 - Run `bash tests/check.sh` for consistency and subprocess tests. Sandbox cases require macOS with working `sandbox-exec`. Run [skill evals](../../evals/README.md) separately.
 - Use `/bootstrap` for project setup. Configure branch names in `.dev-flow/config.json`. The packaged version numbers are owned by [Claude Code metadata](../../.claude-plugin/plugin.json) and [Codex metadata](../../.codex-plugin/plugin.json).
+- In-flow build doc fixes stay in their task commit. Standalone doc updates use separate `docs:` commits.
 - Resume with `/new-feature` or `$dev-flow:new-feature` without arguments. See [how run state works](ARCHITECTURE.md#state-files-source-of-truth). Consult [issues](https://github.com/vincy-cheng/skills/issues) for open work and [merged pull requests](https://github.com/vincy-cheng/skills/pulls?q=is%3Apr+is%3Amerged) for shipped changes.
 
 ---
