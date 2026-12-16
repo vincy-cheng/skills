@@ -3,7 +3,9 @@
 Context reuse: load only each step’s required skills and references, reuse unchanged guidance, reload only on change, unavailability, compaction loss, or an unestablishable version; cached guidance never replaces live state, authorization, or evidence identity checks. Recommend inline execution for small, tightly coupled work through existing role selection and preserve saved roles, models, and execution modes.
 This repo publishes the `dev-flow` coding-agent plugin. Run `bash tests/check.sh` for consistency checks and custom adapter subprocess tests. The repo root is the plugin root. `CLAUDE.md` links to this file.
 
-Agent-facing docs (progressive-disclosure tree): `docs/agents/INDEX.md` — start there.
+Start with [docs/agents/INDEX.md](docs/agents/INDEX.md). Reuse it while current and open only references relevant to the task.
+
+Implement and verify the requested behavior, keep the code maintainable, and update affected docs as you work. Replace stale notes and record decisions that a future session will need. Keep progress and next steps in the existing issue or run state. Use targeted searches and keep output and reports focused.
 
 ## Layout convention
 
