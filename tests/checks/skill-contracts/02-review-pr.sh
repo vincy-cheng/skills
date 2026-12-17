@@ -343,37 +343,60 @@ PYARCH
 if [ -z "$architecture_errs" ]; then ok "R4 and isolated reviewers load both architecture and clean-code references"; else bad "architecture checklist wiring missing:$architecture_errs"; fi
 
 # Step 10 needs review evidence independently of remote readiness.
-handoff_errs=$(python3 -B - <<'PY'
+if ! handoff_errs=$(python3 -B - <<'PY'
 from pathlib import Path
 
 orchestrator = Path("skills/new-feature/SKILL.md").read_text()
 step10 = orchestrator.split("## Step 10 —", 1)[1].split("## Step 11 —", 1)[0]
 review = Path("skills/review/SKILL.md").read_text()
 for phrase in ("## PR review handoff", "PR review pending handoff",
-               "PR review started", "HTTP 403", "accepted dispatch"):
+               "PR review started", "accepted dispatch"):
     if phrase not in step10:
         print(f"step10:missing {phrase}")
+rules_denied = (
+    "HTTP 403 from a branch-rule lookup records `pending` in `## PR check` with the reason. "
+    "It does not defer the review handoff when the PR version and local review material are verified."
+)
+if rules_denied not in step10:
+    print("step10:branch-rule denial must leave readiness pending without deferring review")
 for phrase in ("reuse", "explicit request for a fresh reviewer", "dispatch evidence"):
     if phrase not in review.split("## Post-PR validation", 1)[1].split("## Before starting", 1)[0]:
         print(f"review:missing {phrase}")
 PY
 )
-[ -z "$handoff_errs" ] && ok "Step 10 records review handoff separately from merge readiness" || bad "PR handoff contract missing: $handoff_errs"
+then
+    bad "PR handoff contract check did not complete"
+elif [ -n "$handoff_errs" ]; then
+    bad "PR handoff contract missing: $handoff_errs"
+else
+    ok "Step 10 records review handoff separately from merge readiness"
+fi
 
 # Close-out restores the original base even when feature-branch cleanup is skipped.
-base_sync_errs=$(python3 -B - <<'PY'
+if ! base_sync_errs=$(python3 -B - <<'PY'
 from pathlib import Path
 
 orchestrator = Path("skills/new-feature/SKILL.md").read_text()
 close_out = orchestrator.split("## Step 11 —", 1)[1]
 issue = Path("skills/create-github-issue/SKILL.md").read_text()
 for phrase in ("Close-out base branch", "## Base branch sync", "configured upstream",
-               "git merge-base --is-ancestor", "feature branch is kept",
+               "git merge-base --is-ancestor",
                "keep `merged` while synchronization is pending"):
     if phrase not in close_out:
         print(f"step11:missing {phrase}")
+if "run this check even when the feature branch is kept" not in close_out:
+    print("step11:sync must run independently of optional cleanup")
+cleanup_rule = next((line for line in close_out.splitlines() if "**Ask before deleting the branch**" in line), "")
+if "stay on the verified close-out base" not in cleanup_rule or "Target branch" in cleanup_rule:
+    print("step11:optional cleanup must stay on the close-out base")
 if "Close-out base branch" not in issue:
     print("step4:does not preserve the original base")
 PY
 )
-[ -z "$base_sync_errs" ] && ok "Close-out restores and synchronizes the original base branch" || bad "Close-out sync contract missing: $base_sync_errs"
+then
+    bad "Close-out sync contract check did not complete"
+elif [ -n "$base_sync_errs" ]; then
+    bad "Close-out sync contract missing: $base_sync_errs"
+else
+    ok "Close-out restores and synchronizes the original base branch"
+fi
