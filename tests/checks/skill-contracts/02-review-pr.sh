@@ -393,7 +393,9 @@ step9_body = step9.group(1) if step9 else ""
 step10_body = step10.group(1) if step10 else ""
 
 standalone = open_pr.split("## Standalone mode", 1)[1]
-if not re.search(r"gh pr create --draft", open_pr):
+show_confirm_open = open_pr.split("## Show, confirm, open", 1)[1].split("## Link the issue", 1)[0]
+create_blocks = [block for block in re.findall(r"```bash\n(.*?)```", show_confirm_open, re.S) if "gh pr create" in block]
+if not any(re.search(r"^gh pr create --draft --base <target-branch> --title \"<title>\" --body", block, re.M) for block in create_blocks):
     print("open-pr:new-pr-create-command-does-not-request-draft")
 if not re.search(r"preserve the existing PR's current Draft or ready status", open_pr, re.I):
     print("open-pr:existing-pr-update-does-not-preserve-draft-status")
