@@ -61,7 +61,7 @@ git check-ignore -q .dev-flow/ || echo "NOT_IGNORED"
 
 `docs/agents/INDEX.md` exists and `AGENTS.md` is correctly paired with a `CLAUDE.md` symlink → report "already set up"; touch nothing.
 
-Either or both missing → make **one ask**: offer to run the `dev-flow:document-structure` skill. One invocation brings up the whole agent-facing surface — the progressive-disclosure tree under `docs/agents/` **and** the entry-point pair (its AGENTS.md entry-point rule: `AGENTS.md` as a real file — minimal skeleton only when created from nothing — with `CLAUDE.md` as a symlink to it). A decline is a normal outcome: skip both, report it, move on. Bootstrap itself never writes AGENTS.md, CLAUDE.md, or anything under `docs/agents/` — the engine owns the whole surface.
+Either or both missing → make **one ask**: offer to run the `dev-flow:document-structure` skill. One invocation brings up the whole agent-facing surface — the progressive-disclosure tree under `docs/agents/` **and** the entry-point pair (its AGENTS.md entry-point rule: `AGENTS.md` as a real file — a short index pointer and development guidance when newly created — with `CLAUDE.md` as a symlink to it). A decline is a normal outcome: skip both, report it, move on. Bootstrap itself never writes AGENTS.md, CLAUDE.md, or anything under `docs/agents/` — the engine owns the whole surface.
 
 ## Output format
 

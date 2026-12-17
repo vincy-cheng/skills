@@ -25,10 +25,18 @@ Choose at entry, before doing anything:
 This engine owns the **convention entry point**, not just the tree: `AGENTS.md` exists as a real file at repo root and `CLAUDE.md` is a **symlink** to it (`ln -s AGENTS.md CLAUDE.md`). Run this check **before** update mode's scoping window (the shortcut in Phase 1) — even a scope-limited update run still checks the entry point.
 
 - **"Correct" is content-agnostic:** AGENTS.md being a real file + CLAUDE.md symlinking to it is correct *whatever the content* — a full layout doc is as correct as a skeleton (this skill's own repo is the canonical example). Never offer to gut, trim, or replace existing content.
-- **Neither exists** → offer to create the pair: `AGENTS.md` as a real file with a **minimal skeleton only** (a one-line purpose statement + a pointer to `docs/agents/INDEX.md`) and `CLAUDE.md` as the symlink. No repo content — architecture/build/testing facts belong in the docs tree, never duplicated here.
+- **Neither exists** → offer to create the pair: `AGENTS.md` as a real file with a one-line purpose, a pointer to `docs/agents/INDEX.md`, and the short development guidance below. Create `CLAUDE.md` as the symlink.
 - **`CLAUDE.md` is a real file** → show `diff AGENTS.md CLAUDE.md` first and **ask what happens to the content** (fold into AGENTS.md, then symlink; or leave as-is) before any conversion — content is never destroyed or overwritten silently.
 - **Partial states** (only one exists; symlink pointing elsewhere) → show what's there and offer the completion; never silently overwrite.
 - Declines are normal outcomes — report and skip.
+
+### Development guidance
+
+For a new `AGENTS.md`, use this guidance in a short paragraph.
+
+> Read the project index first and reuse it while current. Open only references relevant to the task. Implement and verify the requested behavior, keep the code maintainable, and update affected docs as you work. Replace stale notes, save durable decisions in the relevant docs, and use the existing tracker for progress. Keep searches, output, and reports focused.
+
+During an explicit docs update, compare the existing `AGENTS.md` with this guidance before the map scoping shortcut. If an instruction is missing, show the smallest addition and ask before applying it. Preserve local requirements. Equivalent guidance, a conflict with local rules, or a decline leaves that part alone. Check for adoption even when every map is current.
 
 ## The tree and its budgets
 
@@ -79,9 +87,13 @@ Core concern boundaries:
 - **deployment** = shipping to production: CI/CD, release process, environments.
 
 Budget rules:
-- **INDEX.md** must stand alone: an agent reading only it can still run and test the repo. Budget: ~500 tokens (≈2 KB — verify with `wc -c`). A line that serves only one area belongs in that area's L1 map, not here. If it does not fit that shape, move the detail down a level — that is the design working, not a failure. One line per area, key commands, a pointer to each existing map file.
+- **INDEX.md** must stand alone: an agent reading only it can still run and test the repo. Budget: ~500 tokens (≈2 KB — verify with `wc -c`). A line that serves only one area belongs in that area's L1 map, not here. If it does not fit that shape, move the detail down a level — that is the design working, not a failure. Include current capabilities, component boundaries, key paths and commands, and a pointer to each map. Point to shipped changes, known defects and unresolved issues, technical discoveries, project conventions, decisions, and current work when the project has relevant evidence. Link to existing issues or run state for progress and next steps.
 - Each L1 map covers one concern at the "map" altitude: where things live, how they connect, key commands — not full reference detail. Budget: ~800 tokens (≈3 KB — verify with `wc -c`). Detail that exceeds it points to `DEEP/` (next bullet).
 - An L1 section that can't fit its detail within budget points to `DEEP/<TOPIC>.md`: "details: `DEEP/<TOPIC>.md`". **Default: no L2 files** — create one only when the detail is genuinely needed and genuinely too big.
+
+### Troubleshooting cases
+
+Record cases that will help a future session make a decision. Include the trigger, evidence, approaches ruled out with reasons, and the chosen response. Flag any open follow-up with a link to its tracker. Place a few cases in the relevant map. When related cases become hard to scan there, collect them in `TROUBLESHOOTING.md` and link it from the index and the relevant maps. Put long reproduction steps or evidence in `DEEP/<TOPIC>.md` with a short linked summary at the entry.
 
 ## Phase 1 — Inventory
 
@@ -132,7 +144,7 @@ In update mode, touch only what drifted; a map with no drift is left byte-identi
 ## Edge cases
 
 - **Monorepo:** `INDEX.md` lists sub-areas; per-area L1 maps only if the repo is genuinely large.
-- **Existing docs:** never overwrite human docs (README, anything under `docs/` outside `docs/agents/`). For each agent-instruction file the repo already has, add a one-line pointer to `docs/agents/INDEX.md` — nothing more. Agent-instruction files include: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `QWEN.md`, `COPILOT.md` / `.github/copilot-instructions.md`, `.cursorrules` / `.cursor/rules/`, `.windsurfrules`. Only add the pointer to files that exist — never create one; never modify any other content in them. Exception: the AGENTS.md/CLAUDE.md entry-point pair, owned by the *Entry point* rule above.
+- **Existing docs:** never overwrite human docs (README, anything under `docs/` outside `docs/agents/`). Add only a one-line pointer to `docs/agents/INDEX.md` to existing agent-instruction files, except for confirmed changes under the entry-point rules. Agent-instruction files include: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `QWEN.md`, `COPILOT.md` / `.github/copilot-instructions.md`, `.cursorrules` / `.cursor/rules/`, `.windsurfrules`. Only add the pointer to files that exist — never create one; never modify any other content in them. Exception: the AGENTS.md/CLAUDE.md entry-point pair, owned by the *Entry point* rule above.
 - **Pointer ordering — never point at nothing.** Write the `docs/agents/` tree first, pointers last: only add pointer lines to agent-instruction files after `docs/agents/INDEX.md` exists on disk. If a generate run fails midway, the pointer step is skipped — no dangling pointers.
 - **Dangling pointers (update mode — and generate mode too):** check the reverse direction too — every agent-instruction file that contains a `docs/agents/INDEX.md` pointer must have a live target. If `docs/agents/INDEX.md` is missing but pointers exist, either regenerate the tree or remove the pointers — ask the user which; never leave a pointer pointing at nothing. Conversely, if the tree exists but a concern map referenced by `INDEX.md` is missing, that's drift: rebuild the row or restore the file in this pass. In generate mode this case self-heals — but before writing, note any existing pointers: the rebuilt tree must land at the path they name.
 
