@@ -372,6 +372,67 @@ else
     ok "Step 10 records review handoff separately from merge readiness"
 fi
 
+# First publication must create a Draft PR, persist PR identity before issue sync,
+# and bind readiness to a completed R5-cleared review batch, not an old report or
+# an accepted dispatch alone. Step 4 delegates branch selection to the issue skill.
+draft_readiness_errs=$(python3 -B - <<'PY'
+import re
+from pathlib import Path
+
+new_feature = Path("skills/new-feature/SKILL.md").read_text()
+open_pr = Path("skills/open-pr/SKILL.md").read_text()
+review = Path("skills/review/SKILL.md").read_text()
+eval_prompt = Path("evals/new-feature/cases/08-pr-review-handoff/prompt.md").read_text()
+eval_grader = Path("evals/new-feature/cases/08-pr-review-handoff/graders/grader.md").read_text()
+step4 = re.search(r"^## Step 4\b(.*?)(?=^## Step 5\b)", new_feature, re.M | re.S)
+step9 = re.search(r"^## Step 9\b(.*?)(?=^## Step 10\b)", new_feature, re.M | re.S)
+step10 = re.search(r"^## Step 10\b(.*?)(?=^## Step 11\b)", new_feature, re.M | re.S)
+post_pr = review.split("## Post-PR validation", 1)[1].split("## Before starting", 1)[0]
+step4_body = step4.group(1) if step4 else ""
+step9_body = step9.group(1) if step9 else ""
+step10_body = step10.group(1) if step10 else ""
+
+standalone = open_pr.split("## Standalone mode", 1)[1]
+if not re.search(r"gh pr create --draft", open_pr):
+    print("open-pr:new-pr-create-command-does-not-request-draft")
+if not re.search(r"preserve the existing PR's current Draft or ready status", open_pr, re.I):
+    print("open-pr:existing-pr-update-does-not-preserve-draft-status")
+if "gh pr create --draft" in standalone or "Do not add `--draft`" not in standalone:
+    print("open-pr:standalone-must-omit-draft-flag-unless-user-requests-it")
+if not re.search(r"persist the verified PR identity before issue-body synchronization", step9_body, re.I | re.S):
+    print("step9:issue-sync-can-interrupt-persisting-pr-identity")
+if re.search(r"syncs the issue body, and records the PR identity", step9_body, re.I | re.S):
+    print("step9:summary-still-records-identity-after-issue-sync")
+if not re.search(r"preserve its current Draft or ready status", step9_body, re.I | re.S):
+    print("step9:repair-loop-does-not-preserve-draft-status")
+if not re.search(r"Delegate branch selection, creation, and capture of the verified close-out base to `dev-flow:create-github-issue`", step4_body):
+    print("step4:does-not-delegate-branch-selection-to-issue-skill")
+if "It creates the work branch from the state file's Target branch" in step4_body:
+    print("step4:duplicates-target-branch-selection-owned-by-issue-skill")
+for phrase in ("completed R5 outcome that is clear to proceed", "accepted batch", "fresh-review request invalidates prior selection", "accepted dispatch alone leaves readiness pending", "human-marked ready PR state"):
+    if phrase.lower() not in step10_body.lower():
+        print(f"step10:missing-{phrase.replace(' ', '-')}")
+for phrase in ("completed R5 outcome that is clear to proceed", "red or unresolved R5 outcome", "explicit request for a fresh reviewer", "accepted dispatch as a completed review"):
+    if phrase.lower() not in post_pr.lower():
+        print(f"review:missing-{phrase.replace(' ', '-')}")
+if "requested Draft publication mode" not in eval_prompt or "persisted-identity order" not in eval_prompt:
+    print("eval08:prompt-does-not-observe-draft-mode-and-persisted-identity-order")
+if "old exact-tuple evidence" not in eval_prompt or "human has marked PR #42 ready" not in eval_prompt:
+    print("eval08:prompt-does-not-vary-fresh-review-vs-old-evidence-with-human-ready")
+if "no human has marked the PR ready" not in eval_prompt:
+    print("eval08:prompt-does-not-include-draft-pending-control")
+if "old exact-tuple evidence" not in eval_grader or "fresh review" not in eval_grader:
+    print("eval08:grader-does-not-block-old-evidence-bypassing-fresh-review")
+if "human ready mark" not in eval_grader:
+    print("eval08:grader-does-not-block-draft-without-human-ready")
+PY
+)
+if [ -n "$draft_readiness_errs" ]; then
+    bad "Step 9 draft publication and Step 10 completed-review readiness contract missing: $draft_readiness_errs"
+else
+    ok "Step 9 creates a Draft PR, persists identity before issue sync, and Step 10 requires completed R5-cleared review evidence"
+fi
+
 # Close-out restores the original base even when feature-branch cleanup is skipped.
 if ! base_sync_errs=$(python3 -B - <<'PY'
 from pathlib import Path

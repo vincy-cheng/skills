@@ -58,7 +58,7 @@ Closes #11
 
 ## Show, confirm, open
 
-For a new PR, show the user the drafted title + body and wait for confirmation. The `gh pr create` command is new-PR-only. For an existing PR, use the confirmed update from *Existing PR repair loop* and skip this create flow. The commit guard applies before either push.
+For a new PR, show the user the drafted title + body and wait for confirmation. The `gh pr create --draft` command is new-PR-only and must create the PR in Draft status. For an existing PR, use the confirmed update from *Existing PR repair loop*, preserve the existing PR's current Draft or ready status, and skip this create flow. Never mark a Draft PR ready as part of the update. The commit guard applies before either push.
 
 Use the spec's agreed acceptance criteria as the source of truth when syncing issue criteria and describing verification. Preserve examples and boundaries. Do not silently add a new requirement or relax an existing one: ask the user to confirm any scope change before editing or publishing. Report missing UI evidence as unverified; words in the PR body do not establish acceptance.
 
@@ -67,13 +67,13 @@ Use the spec's agreed acceptance criteria as the source of truth when syncing is
 
 ```bash
 git push origin HEAD:<current-branch>
-gh pr create --base <target-branch> --title "<title>" --body "$(cat <<'EOF'
+gh pr create --draft --base <target-branch> --title "<title>" --body "$(cat <<'EOF'
 <body>
 EOF
 )"
 ```
 
-`<target-branch>` is the state file's **Target branch** (`dev` by default, else `.dev-flow/config.json`'s `dev_branch`; standalone mode: confirmed with the user). Capture the PR URL and number, then immediately persist the verified identity per *Record and hand back* before issue-body synchronization or Step 10; a crash after publication must recover this same PR. For an existing PR, `git push origin HEAD:<current-branch>` sends the confirmed update to the same source branch and keeps its tracking unchanged; verify its PR URL and number remain unchanged. Push only when the restrictions read above authorize it; otherwise stop before pushing, preserve local work, record the run pending at `pr-review`, and hand off the PR title, PR body, verification results, and concrete manual steps. Never claim that a PR was opened, a push happened, or a merge completed when it did not.
+`<target-branch>` is the state file's **Target branch** (`dev` by default, else `.dev-flow/config.json`'s `dev_branch`; standalone mode: confirmed with the user). This creates a Draft PR, not a ready-for-review PR. Capture the PR URL and number, then immediately persist the verified identity per *Record and hand back* before issue-body synchronization or Step 10; a crash after publication must recover this same PR. For an existing PR, `git push origin HEAD:<current-branch>` sends the confirmed update to the same source branch and keeps its tracking unchanged; verify its PR URL and number remain unchanged. Push only when the restrictions read above authorize it; otherwise stop before pushing, preserve local work, record the run pending at `pr-review`, and hand off the PR title, PR body, verification results, and concrete manual steps. Never claim that a PR was opened, a push happened, or a merge completed when it did not.
 
 ## Link the issue (sidebar)
 
@@ -96,7 +96,7 @@ Record or confirm the verified `Repository: owner/repo`, the same `PR: #NN`, and
 
 ## Standalone mode (outside dev-flow)
 
-No state file → open a PR for the current branch against its base (ask which base if unclear). Still draft and show the body for confirmation first. No issue link or issue-body sync unless the user points to an issue. Run the restrictions and branch/upstream checks before publication here too; no-upstream is normal for a new local branch.
+No state file → open a PR for the current branch against its base (ask which base if unclear). Still write the body and show it for confirmation first. Do not add `--draft` or change the existing publication mode unless the user asks for a Draft PR; for an existing PR, preserve its current Draft or ready status. No issue link or issue-body sync unless the user points to an issue. Run the restrictions and branch/upstream checks before publication here too; no-upstream is normal for a new local branch.
 
 ## What not to do
 
