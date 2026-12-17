@@ -384,8 +384,11 @@ for phrase in ("Close-out base branch", "## Base branch sync", "configured upstr
                "keep `merged` while synchronization is pending"):
     if phrase not in close_out:
         print(f"step11:missing {phrase}")
-if "run this check even when the feature branch is kept" not in close_out:
+sync_statement = "After remote merge confirmation, run this check even when the feature branch is kept."
+if sync_statement not in close_out:
     print("step11:sync must run independently of optional cleanup")
+if "do not run this check even when the feature branch is kept" in close_out.lower():
+    print("step11:negated sync instruction must not satisfy the close-out guard")
 cleanup_rule = next((line for line in close_out.splitlines() if "**Ask before deleting the branch**" in line), "")
 if "stay on the verified close-out base" not in cleanup_rule or "Target branch" in cleanup_rule:
     print("step11:optional cleanup must stay on the close-out base")
