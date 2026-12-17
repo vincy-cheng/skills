@@ -341,3 +341,21 @@ for label, section in (
 PYARCH
 )
 if [ -z "$architecture_errs" ]; then ok "R4 and isolated reviewers load both architecture and clean-code references"; else bad "architecture checklist wiring missing:$architecture_errs"; fi
+
+# Step 10 needs review evidence independently of remote readiness.
+handoff_errs=$(python3 -B - <<'PY'
+from pathlib import Path
+
+orchestrator = Path("skills/new-feature/SKILL.md").read_text()
+step10 = orchestrator.split("## Step 10 —", 1)[1].split("## Step 11 —", 1)[0]
+review = Path("skills/review/SKILL.md").read_text()
+for phrase in ("## PR review handoff", "PR review pending handoff",
+               "PR review started", "HTTP 403", "accepted dispatch"):
+    if phrase not in step10:
+        print(f"step10:missing {phrase}")
+for phrase in ("reuse", "explicit request for a fresh reviewer", "dispatch evidence"):
+    if phrase not in review.split("## Post-PR validation", 1)[1].split("## Before starting", 1)[0]:
+        print(f"review:missing {phrase}")
+PY
+)
+[ -z "$handoff_errs" ] && ok "Step 10 records review handoff separately from merge readiness" || bad "PR handoff contract missing: $handoff_errs"

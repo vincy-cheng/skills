@@ -92,7 +92,7 @@ This is the durable text record inside the issue; it complements (not duplicates
 
 ## Record and hand back
 
-Record or confirm the verified `Repository: owner/repo`, the same `PR: #NN`, and `PR URL: <full URL>` in the state file's **References**; verify the URL host and repository, source branch, and target branch against the actual PR. Do this immediately after creation or recovery and before issue-body synchronization; bump **Updated** and the index row; hand back to `/new-feature` to run Step 10. In an orchestrated repair loop, `pr-review` remains current; do not change **Status since** unless the orchestrator changed status.
+Record or confirm the verified `Repository: owner/repo`, the same `PR: #NN`, and `PR URL: <full URL>` in the state file's **References**; verify the URL host and repository, source branch, and target branch against the actual PR. Do this immediately after creation or recovery and before issue-body synchronization; bump **Updated** and the index row; hand back to `/new-feature` to run Step 10, including when issue-body synchronization fails after the PR identity is verified. Step 10 captures the head and base versions and records the review handoff. In an orchestrated repair loop, `pr-review` remains current; do not change **Status since** unless the orchestrator changed status.
 
 ## Standalone mode (outside dev-flow)
 
