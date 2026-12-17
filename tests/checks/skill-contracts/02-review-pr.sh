@@ -359,3 +359,21 @@ for phrase in ("reuse", "explicit request for a fresh reviewer", "dispatch evide
 PY
 )
 [ -z "$handoff_errs" ] && ok "Step 10 records review handoff separately from merge readiness" || bad "PR handoff contract missing: $handoff_errs"
+
+# Close-out restores the original base even when feature-branch cleanup is skipped.
+base_sync_errs=$(python3 -B - <<'PY'
+from pathlib import Path
+
+orchestrator = Path("skills/new-feature/SKILL.md").read_text()
+close_out = orchestrator.split("## Step 11 —", 1)[1]
+issue = Path("skills/create-github-issue/SKILL.md").read_text()
+for phrase in ("Close-out base branch", "## Base branch sync", "configured upstream",
+               "git merge-base --is-ancestor", "feature branch is kept",
+               "keep `merged` while synchronization is pending"):
+    if phrase not in close_out:
+        print(f"step11:missing {phrase}")
+if "Close-out base branch" not in issue:
+    print("step4:does not preserve the original base")
+PY
+)
+[ -z "$base_sync_errs" ] && ok "Close-out restores and synchronizes the original base branch" || bad "Close-out sync contract missing: $base_sync_errs"

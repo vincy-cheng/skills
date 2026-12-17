@@ -113,7 +113,7 @@ The branch must match the expected feature name. For this new branch, no upstrea
 
 If a state file exists, the Gate check owns the `planning` → `issue` status transition and its `Status since:` timestamp before drafting. After the user confirms and the issue is published:
 - Record `Issue: #NN` in References (replace `_(pending)_`).
-- If the user accepts the branch, set **Base branch** to `feat/NN-<name>` or `fix/NN-<name>`; **Target branch** stays the state file's Target branch (the configured dev branch, `dev` by default).
+- If the user accepts the branch and creation is verified, record the actual source branch as **Close-out base branch**. Preserve that value for Step 11. Set **Base branch** to `feat/NN-<name>` or `fix/NN-<name>`; **Target branch** stays the state file's Target branch (the configured dev branch, `dev` by default).
 - Bump **Updated** in the state file and update the matching index row's Issue, Branch, and Updated fields. Keep its status as `issue`; do not rewrite `Status since:`.
 
 You don't create the state file (step 1 does). Touch it only if it exists, and only the fields above.
