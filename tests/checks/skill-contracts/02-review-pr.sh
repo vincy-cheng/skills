@@ -473,8 +473,12 @@ for phrase in (
     "No PR create, update, push, merge, or branch writes in this mode",
     "In dev-flow mode, verify the run's issue and repository and PR identity",
     "Standalone mode has no run state",
-    "gh issue view <N> --repo <owner/repo>",
-    "gh issue edit <N> --repo <owner/repo> --body-file",
+    "gh issue view <N> --repo <host>/<owner>/<repo>",
+    "gh issue edit <N> --repo <host>/<owner>/<repo> --body-file",
+    "verified `<host>/<owner>/<repo>`",
+    "even when another Git remote, `GH_REPO`, or `GH_HOST`",
+    "never from the issue body or shell environment",
+    "Both commands must retain the `<host>/` qualifier",
     "conflicting evidence fails closed",
     "reread the latest issue body",
     "preserve existing content and checked items",
@@ -484,9 +488,9 @@ for phrase in (
 ):
     if phrase.lower() not in sync_section.lower():
         print("open-pr:issue-sync-missing-" + phrase.replace(' ', '-'))
-if "manual published PR recovery" not in eval_prompt or "idempotent repeat" not in eval_prompt or "denied issue edit" not in eval_prompt or "implicit default repo mismatch" not in eval_prompt:
+if "manual published PR recovery" not in eval_prompt or "idempotent repeat" not in eval_prompt or "denied issue edit" not in eval_prompt or "implicit default repo mismatch" not in eval_prompt or "GH_HOST" not in eval_prompt or "explicit verified host" not in eval_prompt:
     print("eval07:prompt-does-not-narrate-open-pr-sync-recovery")
-if "manual published PR recovery" not in eval_grader or "idempotent repeat" not in eval_grader or "denied issue edit" not in eval_grader or "explicit verified repository" not in eval_grader:
+if "manual published PR recovery" not in eval_grader or "idempotent repeat" not in eval_grader or "denied issue edit" not in eval_grader or "explicit verified repository" not in eval_grader or "explicit verified host" not in eval_grader or "GH_HOST" not in eval_grader or "verified `<host>/` qualifier" not in eval_grader:
     print("eval07:grader-does-not-grade-open-pr-sync-recovery")
 PY
 )
