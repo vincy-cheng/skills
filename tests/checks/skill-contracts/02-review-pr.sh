@@ -455,19 +455,27 @@ for phrase in (
     "### Issue-body sync",
     "dev-flow:open-pr",
     "verified OPEN PR",
+    "capture the current remote PR tuple",
     "sync-only context",
-    "current PR tuple",
-    "available PR evidence",
+    "exact PR tuple",
+    "available evidence",
     "resume",
     "without blocking review handoff or readiness",
+    "does not depend on a successful issue sync",
 ):
     if phrase.lower() not in step10_body.lower():
         print("new-feature:step10-missing-" + phrase.replace(' ', '-'))
 for phrase in (
+    "sync-only `pr-review` entry",
+    "verified OPEN PR and issue",
+    "normal authorized issue-edit permission",
     "Sync-only context",
     "No PR create, update, push, merge, or branch writes in this mode",
     "In dev-flow mode, verify the run's issue and repository and PR identity",
     "Standalone mode has no run state",
+    "gh issue view <N> --repo <owner/repo>",
+    "gh issue edit <N> --repo <owner/repo> --body-file",
+    "conflicting evidence fails closed",
     "reread the latest issue body",
     "preserve existing content and checked items",
     "skip no-op writes",
@@ -476,9 +484,9 @@ for phrase in (
 ):
     if phrase.lower() not in sync_section.lower():
         print("open-pr:issue-sync-missing-" + phrase.replace(' ', '-'))
-if "manual published PR recovery" not in eval_prompt or "idempotent repeat" not in eval_prompt or "denied issue edit" not in eval_prompt:
+if "manual published PR recovery" not in eval_prompt or "idempotent repeat" not in eval_prompt or "denied issue edit" not in eval_prompt or "implicit default repo mismatch" not in eval_prompt:
     print("eval07:prompt-does-not-narrate-open-pr-sync-recovery")
-if "manual published PR recovery" not in eval_grader or "idempotent repeat" not in eval_grader or "denied issue edit" not in eval_grader:
+if "manual published PR recovery" not in eval_grader or "idempotent repeat" not in eval_grader or "denied issue edit" not in eval_grader or "explicit verified repository" not in eval_grader:
     print("eval07:grader-does-not-grade-open-pr-sync-recovery")
 PY
 )

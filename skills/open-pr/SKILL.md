@@ -13,7 +13,7 @@ Step 9 of dev-flow. The branch's work is tested (step 6), reviewed (step 7), and
 
 ## Gate (dev-flow, step 9)
 
-If running inside dev-flow, require the orchestrator's verified `pr-review` entry context and current Step 8 documentation-consistency evidence before any PR publication. Status alone is not that evidence. If invoked directly before Step 8 is complete, return to `/new-feature`; do not publish. The orchestrator alone writes `pr-review`; a doc-fix call during build does not authorize publication. A verified first-publication `pr-review` re-entry from the orchestrator’s Resume procedure may continue the new-PR flow after a successful all-state lookup confirms no existing PR and no prior publication; retain the guided title/body confirmation. Any other or unverified status → stop and report the required step. No state file (standalone) → see *Standalone mode*.
+If running inside dev-flow, require the orchestrator's verified `pr-review` entry context and current Step 8 documentation-consistency evidence before any PR publication. Status alone is not that evidence. If invoked directly before Step 8 is complete, return to `/new-feature`; do not publish. The orchestrator alone writes `pr-review`; a doc-fix call during build does not authorize publication. A verified first-publication `pr-review` re-entry from the orchestrator’s Resume procedure may continue the new-PR flow after a successful all-state lookup confirms no existing PR and no prior publication; retain the guided title/body confirmation. A sync-only `pr-review` entry from Step 10 for a verified OPEN PR and issue skips the publication path and its operations, goes directly to *Sync the issue body*, and uses normal authorized issue-edit permission. Any other or unverified status → stop and report the required step. No state file (standalone) → see *Standalone mode*.
 
 ## What you need
 
@@ -81,14 +81,14 @@ A `Closes #N` keyword in the body creates the issue↔PR sidebar cross-reference
 
 ## Sync the issue body
 
-**Sync-only context:** Step 10 invokes this procedure for a verified OPEN PR after `## Record and hand back` has persisted PR identity. No PR create, update, push, merge, or branch writes in this mode. In dev-flow mode, verify the run's issue and repository and PR identity from the run state before any write. Standalone mode has no run state, so use the explicit issue and PR details the user supplied and keep the existing supported flow. Read applicable permissions: a no-push restriction alone does not ban an otherwise authorized issue edit. Reread the latest issue body before writing, preserve existing content and checked items, tick only criteria supported by current PR evidence, ensure an idempotent exact PR reference, skip no-op writes, and block ambiguous or conflicting references. Retry against the latest body if a concurrent edit is detected. A denied write or failure returns the reason to Step 10 without blocking review or readiness.
+**Sync-only context:** This is the sync-only `pr-review` entry for a verified OPEN PR and issue, using normal authorized issue-edit permission. Step 10 invokes this procedure for a verified OPEN PR after `## Record and hand back` has persisted PR identity. No PR create, update, push, merge, or branch writes in this mode. In dev-flow mode, verify the run's issue and repository and PR identity from the run state before any write. The verified `owner/repo` must be the explicit destination on every issue read and write, even when another Git remote or `GH_REPO` is configured; conflicting evidence fails closed and stops the write. Standalone mode has no run state, so use the explicit issue and PR details the user supplied and keep the existing supported flow. Read applicable permissions: a no-push restriction alone does not ban an otherwise authorized issue edit. Reread the latest issue body before writing, preserve existing content and checked items, tick only criteria supported by current PR evidence, ensure an idempotent exact PR reference, skip no-op writes, and block ambiguous or conflicting references. Retry against the latest body if a concurrent edit is detected. A denied write or failure returns the reason to Step 10 without blocking review or readiness.
 
 Sync only criteria supported by the current PR evidence:
 
-1. Fetch the latest body: `gh issue view <N> --json body -q .body`
+1. Fetch the latest body: `gh issue view <N> --repo <owner/repo> --json body -q .body`
 2. **Flip satisfied acceptance-criteria checkboxes** `[ ]` → `[x]`. Tick only criteria supported by the exact current PR tuple and evidence. Leave unchecked any criterion the PR didn't satisfy or whose review evidence is incomplete. A report from a different PR snapshot does not justify checking a box. No checklist → skip the flips.
 3. **Add or confirm `- PR: #NN` to the References block** (create the block if absent). Skip the write if the body already has the exact reference and no supported checkbox change exists.
-4. Write back: `gh issue edit <N> --body ...`
+4. Write back: `gh issue edit <N> --repo <owner/repo> --body-file <body-file>`
 
 This is the durable text record inside the issue; it complements (not duplicates) the sidebar cross-reference.
 

@@ -260,7 +260,7 @@ For a new PR, `dev-flow:open-pr` keeps its guided title/body confirmation, then 
 
 ### Issue-body sync
 
-For a verified OPEN PR, call `dev-flow:open-pr` in explicit sync-only context with the current PR tuple and available PR evidence. Record the sync outcome in the current `## PR check` report separately from review handoff and readiness. If the write fails or leaves pending criteria, keep `pr-review` and resume the sync against the latest PR and issue state without blocking review handoff or readiness.
+For a verified OPEN PR, after the OPEN PR read confirms the remote state, verify the recorded issue, repository, and PR identity and capture the current remote PR tuple (repository, PR number/URL, head SHA, base ref, and base SHA). Then call `dev-flow:open-pr` in explicit sync-only context with that exact PR tuple and available evidence. Record the sync outcome in the current `## PR check` report separately from review handoff and readiness. If the write fails or leaves pending criteria, keep `pr-review` and resume the sync against the latest PR and issue state without blocking review handoff or readiness. The local review preflight below runs independently and does not depend on a successful issue sync.
 
 ### Review handoff
 
