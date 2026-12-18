@@ -258,6 +258,10 @@ For a new PR, `dev-flow:open-pr` keeps its guided title/body confirmation, then 
 ## Step 10 — PR check and manual merge
 **Gate:** require `pr-review`; keep that status until the remote outcome is known. Read the repository and PR number/URL from References. For legacy states missing identity fields, resolve the repository from the actual Git remote or recorded PR URL, then verify the PR repository, source branch, and target branch using read-only remote queries before saving Repository, PR number, and PR URL in References. Use the recorded PR number/URL when present; otherwise use Resume’s all-state lookup. Conflicting, ambiguous, or unreadable identity stays `pending`; never infer identity from the current directory name or create a replacement PR. First use read-only `gh pr view` to read the PR state. If it is remotely confirmed `MERGED`, immediately record `merged` and continue to step 11 without readiness checks or old evidence. If it is `CLOSED` but not merged, record `pending`, keep `pr-review`, and ask the user to handle the closed PR. If state cannot be read, stay `pending`. Only an `OPEN` PR, including a draft, proceeds to review handoff and readiness checks.
 
+### Issue-body sync
+
+For a verified OPEN PR, call `dev-flow:open-pr` in explicit sync-only context with the current PR tuple and available PR evidence. Record the sync outcome in the current `## PR check` report separately from review handoff and readiness. If the write fails or leaves pending criteria, keep `pr-review` and resume the sync against the latest PR and issue state without blocking review handoff or readiness.
+
 ### Review handoff
 
 Capture and record the repository, PR number, head SHA, base ref, and base SHA. Verify the recorded PR identity, Target branch, and actual PR diff and scope. Before any delegated test or review work, verify the local repository, HEAD, base ref, and base SHA equal the captured PR tuple. Inspect the worktree. If the tuple differs or relevant changes are dirty, do not dispatch. Wait for the version to match or use Step 9's authorized update path. Never overwrite user work.

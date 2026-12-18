@@ -81,11 +81,13 @@ A `Closes #N` keyword in the body creates the issue↔PR sidebar cross-reference
 
 ## Sync the issue body
 
-The work is done and reviewed, so the issue reflects that:
+**Sync-only context:** Step 10 invokes this procedure for a verified OPEN PR after `## Record and hand back` has persisted PR identity. No PR create, update, push, merge, or branch writes in this mode. In dev-flow mode, verify the run's issue and repository and PR identity from the run state before any write. Standalone mode has no run state, so use the explicit issue and PR details the user supplied and keep the existing supported flow. Read applicable permissions: a no-push restriction alone does not ban an otherwise authorized issue edit. Reread the latest issue body before writing, preserve existing content and checked items, tick only criteria supported by current PR evidence, ensure an idempotent exact PR reference, skip no-op writes, and block ambiguous or conflicting references. Retry against the latest body if a concurrent edit is detected. A denied write or failure returns the reason to Step 10 without blocking review or readiness.
 
-1. Fetch: `gh issue view <N> --json body -q .body`
-2. **Flip satisfied acceptance-criteria checkboxes** `[ ]` → `[x]`. Leave unchecked any criterion the PR didn't satisfy. No checklist → skip the flips.
-3. **Add `- PR: #NN` to the References block** (create the block if absent).
+Sync only criteria supported by the current PR evidence:
+
+1. Fetch the latest body: `gh issue view <N> --json body -q .body`
+2. **Flip satisfied acceptance-criteria checkboxes** `[ ]` → `[x]`. Tick only criteria supported by the exact current PR tuple and evidence. Leave unchecked any criterion the PR didn't satisfy or whose review evidence is incomplete. A report from a different PR snapshot does not justify checking a box. No checklist → skip the flips.
+3. **Add or confirm `- PR: #NN` to the References block** (create the block if absent). Skip the write if the body already has the exact reference and no supported checkbox change exists.
 4. Write back: `gh issue edit <N> --body ...`
 
 This is the durable text record inside the issue; it complements (not duplicates) the sidebar cross-reference.

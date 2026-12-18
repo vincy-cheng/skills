@@ -437,6 +437,59 @@ else
     ok "Step 9 creates a Draft PR, persists identity before issue sync, and Step 10 requires completed R5-cleared review evidence"
 fi
 
+# Step 10 reconciles issue-body sync for verified OPEN PRs without blocking review or readiness.
+if ! issue_sync_errs=$(python3 -B - <<'PY'
+import re
+from pathlib import Path
+
+new_feature = Path("skills/new-feature/SKILL.md").read_text()
+open_pr = Path("skills/open-pr/SKILL.md").read_text()
+eval_prompt = Path("evals/new-feature/cases/07-publication-and-closeout-recovery/prompt.md").read_text()
+eval_grader = Path("evals/new-feature/cases/07-publication-and-closeout-recovery/graders/grader.md").read_text()
+step10 = re.search(r"^## Step 10\b(.*?)(?=^## Step 11\b)", new_feature, re.M | re.S)
+step10_body = step10.group(1) if step10 else ""
+sync_match = re.search(r"^## Sync the issue body\n(.*?)(?=^## Record and hand back\n)", open_pr, re.M | re.S)
+sync_section = sync_match.group(1) if sync_match else ""
+
+for phrase in (
+    "### Issue-body sync",
+    "dev-flow:open-pr",
+    "verified OPEN PR",
+    "sync-only context",
+    "current PR tuple",
+    "available PR evidence",
+    "resume",
+    "without blocking review handoff or readiness",
+):
+    if phrase.lower() not in step10_body.lower():
+        print("new-feature:step10-missing-" + phrase.replace(' ', '-'))
+for phrase in (
+    "Sync-only context",
+    "No PR create, update, push, merge, or branch writes in this mode",
+    "In dev-flow mode, verify the run's issue and repository and PR identity",
+    "Standalone mode has no run state",
+    "reread the latest issue body",
+    "preserve existing content and checked items",
+    "skip no-op writes",
+    "ambiguous or conflicting",
+    "different PR snapshot",
+):
+    if phrase.lower() not in sync_section.lower():
+        print("open-pr:issue-sync-missing-" + phrase.replace(' ', '-'))
+if "manual published PR recovery" not in eval_prompt or "idempotent repeat" not in eval_prompt or "denied issue edit" not in eval_prompt:
+    print("eval07:prompt-does-not-narrate-open-pr-sync-recovery")
+if "manual published PR recovery" not in eval_grader or "idempotent repeat" not in eval_grader or "denied issue edit" not in eval_grader:
+    print("eval07:grader-does-not-grade-open-pr-sync-recovery")
+PY
+)
+then
+    bad "Step 10 issue-body sync contract check did not complete"
+elif [ -n "$issue_sync_errs" ]; then
+    bad "Step 10 issue-body sync contract missing: $issue_sync_errs"
+else
+    ok "Step 10 reconciles issue-body sync for verified OPEN PRs without blocking review or readiness"
+fi
+
 # Close-out restores the original base even when feature-branch cleanup is skipped.
 if ! base_sync_errs=$(python3 -B - <<'PY'
 from pathlib import Path
