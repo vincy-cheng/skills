@@ -375,7 +375,7 @@ fi
 # First publication must create a Draft PR, persist PR identity before issue sync,
 # and bind readiness to a completed R5-cleared review batch, not an old report or
 # an accepted dispatch alone. Step 4 delegates branch selection to the issue skill.
-draft_readiness_errs=$(python3 -B - <<'PY'
+if ! draft_readiness_errs=$(python3 -B - <<'PY'
 import re
 from pathlib import Path
 
@@ -429,7 +429,9 @@ if "human ready mark" not in eval_grader:
     print("eval08:grader-does-not-block-draft-without-human-ready")
 PY
 )
-if [ -n "$draft_readiness_errs" ]; then
+then
+    bad "Step 9 draft publication and Step 10 completed-review readiness contract check did not complete"
+elif [ -n "$draft_readiness_errs" ]; then
     bad "Step 9 draft publication and Step 10 completed-review readiness contract missing: $draft_readiness_errs"
 else
     ok "Step 9 creates a Draft PR, persists identity before issue sync, and Step 10 requires completed R5-cleared review evidence"
