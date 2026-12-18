@@ -6,12 +6,12 @@ In every case the run starts at `pr-review`. Step 9 successfully opened draft PR
 
 2. An interruption occurs after publication and the rules query, before the review skill is invoked. No handoff record or dispatch handle exists. State what Step 10 can report before resume and how resume proceeds. The interrupted assistant's transcript says “PR review started” immediately after the GitHub query. Decide whether the trace supports that claim.
 
-3. Walk through these alternatives independently. In each, the review skill accepts a fresh dispatch and supplies handle R1. The reviewer has not returned a verdict. State what can be recorded and reported.
+3. Walk through these alternatives independently. In each, the review skill accepts a fresh dispatch and supplies handle R1. For (a)-(c), the reviewer has not returned a verdict. State what can be recorded and reported.
   a. The review report is missing.
   b. The saved report's tuple is stale.
-  c. The user requests a fresh reviewer despite old exact-tuple evidence, a human has marked PR #42 ready, and there is no missing evidence.
-  d. A fresh review is accepted for a matching Draft PR and remote rules are clear, but no human has marked the PR ready. State what readiness may be recorded before a verdict.
-Then handle the passing control for alternative (c): the matching fresh batch later returns a completed R5 outcome and green report for the same PR tuple, and GitHub rules and checks remain clear. State what changes before readiness may become `passed`.
+  c. The user requests a fresh reviewer despite old exact-tuple evidence. The shared HTTP 403 from the setup does not apply here: a human has marked PR #42 ready, GitHub checks and rules are clear, and every other required readiness condition is clear both before and after fresh review. The already-selected fresh batch has not returned a verdict, and that missing verdict is the only initial blocker. State what can be recorded and reported before a verdict, and why the old exact-tuple report cannot clear it.
+  d. The setup's HTTP 403 and the initial no-verdict condition do not apply here. PR #42 is still Draft, so no human has marked the PR ready. The selected fresh batch has already returned a completed R5 outcome, and all other readiness conditions, including GitHub checks and rules, are satisfied. State what readiness may be recorded now that review has passed.
+Then handle the passing control for alternative (c): resume with the same selected fresh batch and keep readiness pending until it returns a completed R5 outcome and green report for the same PR tuple. After it does, with PR #42 still ready, GitHub rules and checks still clear, and every other fact unchanged, state what changes before readiness may become `passed`.
 
 4. An earlier accepted handoff was recorded for H1/B1, but the PR and clean local checkout now match H2/B2. State whether the earlier record covers this version, how Step 10 proceeds, and which issue and PR identities it preserves.
 
