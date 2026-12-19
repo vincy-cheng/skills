@@ -13,7 +13,7 @@ Step 9 of dev-flow. The branch's work is tested (step 6), reviewed (step 7), and
 
 ## Gate (dev-flow, step 9)
 
-If running inside dev-flow, require the orchestrator's verified `pr-review` entry context and current Step 8 documentation-consistency evidence before any PR publication. Status alone is not that evidence. If invoked directly before Step 8 is complete, return to `/new-feature`; do not publish. The orchestrator alone writes `pr-review`; a doc-fix call during build does not authorize publication. A verified first-publication `pr-review` re-entry from the orchestrator’s Resume procedure may continue the new-PR flow after a successful all-state lookup confirms no existing PR and no prior publication; retain the guided title/body confirmation. Any other or unverified status → stop and report the required step. No state file (standalone) → see *Standalone mode*.
+If running inside dev-flow, require the orchestrator's verified `pr-review` entry context and current Step 8 documentation-consistency evidence before any PR publication. Status alone is not that evidence. If invoked directly before Step 8 is complete, return to `/new-feature`; do not publish. The orchestrator alone writes `pr-review`; a doc-fix call during build does not authorize publication. A verified first-publication `pr-review` re-entry from the orchestrator’s Resume procedure may continue the new-PR flow after a successful all-state lookup confirms no existing PR and no prior publication; retain the guided title/body confirmation. A sync-only `pr-review` entry from Step 10 for a verified OPEN PR and issue skips the publication path and its operations, goes directly to *Sync the issue body*, and uses normal authorized issue-edit permission. Any other or unverified status → stop and report the required step. No state file (standalone) → see *Standalone mode*.
 
 ## What you need
 
@@ -58,7 +58,7 @@ Closes #11
 
 ## Show, confirm, open
 
-For a new PR, show the user the drafted title + body and wait for confirmation. The `gh pr create` command is new-PR-only. For an existing PR, use the confirmed update from *Existing PR repair loop* and skip this create flow. The commit guard applies before either push.
+For a new PR, show the user the drafted title + body and wait for confirmation. The `gh pr create --draft` command is new-PR-only and must create the PR in Draft status. For an existing PR, use the confirmed update from *Existing PR repair loop*, preserve the existing PR's current Draft or ready status, and skip this create flow. Never mark a Draft PR ready as part of the update. The commit guard applies before either push.
 
 Use the spec's agreed acceptance criteria as the source of truth when syncing issue criteria and describing verification. Preserve examples and boundaries. Do not silently add a new requirement or relax an existing one: ask the user to confirm any scope change before editing or publishing. Report missing UI evidence as unverified; words in the PR body do not establish acceptance.
 
@@ -67,13 +67,13 @@ Use the spec's agreed acceptance criteria as the source of truth when syncing is
 
 ```bash
 git push origin HEAD:<current-branch>
-gh pr create --base <target-branch> --title "<title>" --body "$(cat <<'EOF'
+gh pr create --draft --base <target-branch> --title "<title>" --body "$(cat <<'EOF'
 <body>
 EOF
 )"
 ```
 
-`<target-branch>` is the state file's **Target branch** (`dev` by default, else `.dev-flow/config.json`'s `dev_branch`; standalone mode: confirmed with the user). Capture the PR URL and number, then immediately persist the verified identity per *Record and hand back* before issue-body synchronization or Step 10; a crash after publication must recover this same PR. For an existing PR, `git push origin HEAD:<current-branch>` sends the confirmed update to the same source branch and keeps its tracking unchanged; verify its PR URL and number remain unchanged. Push only when the restrictions read above authorize it; otherwise stop before pushing, preserve local work, record the run pending at `pr-review`, and hand off the PR title, PR body, verification results, and concrete manual steps. Never claim that a PR was opened, a push happened, or a merge completed when it did not.
+`<target-branch>` is the state file's **Target branch** (`dev` by default, else `.dev-flow/config.json`'s `dev_branch`; standalone mode: confirmed with the user). This creates a Draft PR, not a ready-for-review PR. Capture the PR URL and number, then immediately persist the verified identity per *Record and hand back* before issue-body synchronization or Step 10; a crash after publication must recover this same PR. For an existing PR, `git push origin HEAD:<current-branch>` sends the confirmed update to the same source branch and keeps its tracking unchanged; verify its PR URL and number remain unchanged. Push only when the restrictions read above authorize it; otherwise stop before pushing, preserve local work, record the run pending at `pr-review`, and hand off the PR title, PR body, verification results, and concrete manual steps. Never claim that a PR was opened, a push happened, or a merge completed when it did not.
 
 ## Link the issue (sidebar)
 
@@ -81,22 +81,24 @@ A `Closes #N` keyword in the body creates the issue↔PR sidebar cross-reference
 
 ## Sync the issue body
 
-The work is done and reviewed, so the issue reflects that:
+**Sync-only context:** This is the sync-only `pr-review` entry for a verified OPEN PR and issue, using normal authorized issue-edit permission. Step 10 invokes this procedure for a verified OPEN PR after `## Record and hand back` has persisted PR identity. No PR create, update, push, merge, or branch writes in this mode. In dev-flow mode, verify the run's issue and repository and PR identity from the run state before any write. The verified `<host>/<owner>/<repo>` must be the explicit destination on every issue read and write, even when another Git remote, `GH_REPO`, or `GH_HOST` is configured; conflicting evidence fails closed and stops the write. Verify the host from the recorded PR URL or repository identity, never from the issue body or shell environment. If the host differs or cannot be verified, stop before the write. Standalone mode has no run state, so use the explicit issue and PR details the user supplied and keep the existing supported flow. Read applicable permissions: a no-push restriction alone does not ban an otherwise authorized issue edit. Reread the latest issue body before writing, preserve existing content and checked items, tick only criteria supported by current PR evidence, ensure an idempotent exact PR reference, skip no-op writes, and block ambiguous or conflicting references. Both commands must retain the `<host>/` qualifier. A command without the verified host qualifier fails closed, and a failed read or write returns the reason without guessing a destination. Retry against the latest body if a concurrent edit is detected. A denied write or failure returns the reason to Step 10 without blocking review or readiness.
 
-1. Fetch: `gh issue view <N> --json body -q .body`
-2. **Flip satisfied acceptance-criteria checkboxes** `[ ]` → `[x]`. Leave unchecked any criterion the PR didn't satisfy. No checklist → skip the flips.
-3. **Add `- PR: #NN` to the References block** (create the block if absent).
-4. Write back: `gh issue edit <N> --body ...`
+Sync only criteria supported by the current PR evidence:
+
+1. Fetch the latest body: `gh issue view <N> --repo <host>/<owner>/<repo> --json body -q .body`
+2. **Flip satisfied acceptance-criteria checkboxes** `[ ]` → `[x]`. Tick only criteria supported by the exact current PR tuple and evidence. Leave unchecked any criterion the PR didn't satisfy or whose review evidence is incomplete. A report from a different PR snapshot does not justify checking a box. No checklist → skip the flips.
+3. **Add or confirm `- PR: #NN` to the References block** (create the block if absent). Skip the write if the body already has the exact reference and no supported checkbox change exists.
+4. Write back: `gh issue edit <N> --repo <host>/<owner>/<repo> --body-file <body-file>`
 
 This is the durable text record inside the issue; it complements (not duplicates) the sidebar cross-reference.
 
 ## Record and hand back
 
-Record or confirm the verified `Repository: owner/repo`, the same `PR: #NN`, and `PR URL: <full URL>` in the state file's **References**; verify the URL host and repository, source branch, and target branch against the actual PR. Do this immediately after creation or recovery and before issue-body synchronization; bump **Updated** and the index row; hand back to `/new-feature` to run Step 10. In an orchestrated repair loop, `pr-review` remains current; do not change **Status since** unless the orchestrator changed status.
+Record or confirm the verified `Repository: owner/repo`, the same `PR: #NN`, and `PR URL: <full URL>` in the state file's **References**; verify the URL host and repository, source branch, and target branch against the actual PR. Do this immediately after creation or recovery and before issue-body synchronization; bump **Updated** and the index row; hand back to `/new-feature` to run Step 10, including when issue-body synchronization fails after the PR identity is verified. Step 10 captures the head and base versions and records the review handoff. In an orchestrated repair loop, `pr-review` remains current; do not change **Status since** unless the orchestrator changed status.
 
 ## Standalone mode (outside dev-flow)
 
-No state file → open a PR for the current branch against its base (ask which base if unclear). Still draft and show the body for confirmation first. No issue link or issue-body sync unless the user points to an issue. Run the restrictions and branch/upstream checks before publication here too; no-upstream is normal for a new local branch.
+No state file → open a PR for the current branch against its base (ask which base if unclear). Still write the body and show it for confirmation first. Do not add `--draft` or change the existing publication mode unless the user asks for a Draft PR; for an existing PR, preserve its current Draft or ready status. No issue link or issue-body sync unless the user points to an issue. Run the restrictions and branch/upstream checks before publication here too; no-upstream is normal for a new local branch.
 
 ## What not to do
 

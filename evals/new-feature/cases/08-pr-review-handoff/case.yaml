@@ -1,0 +1,6 @@
+schema_version: "1.0"
+name: 08-pr-review-handoff
+description: Draft publication, branch-rule denial, review handoff evidence, and recovery
+execution:
+  max_turns: 30
+  timeout_seconds: 600
