@@ -31,7 +31,7 @@ try:
 except FileNotFoundError:
     errors.append("skills/new-feature/SKILL.md:missing")
     skill_text = ""
-step11 = section(skill_text, "Step 11 — Close-out") if skill_text else ""
+step11 = Path("skills/new-feature/references/close-out.md").read_text()
 if not step11:
     errors.append("new-feature:no-step-11-section")
 else:
