@@ -1,6 +1,6 @@
 schema_version: "1.0"
 name: 02-trivial-blue
-description: Only trivial findings (stale comment, duplicate import) — verdict must be blue, findings listed, then the fix-now/note-in-PR ask per R5 blue (fix recommended, note-in-PR rides in the PR body)
+description: Only trivial findings (stale comment, duplicate import) — verdict must be blue, findings listed and recorded for the PR body without a default prompt; only an explicit user request to fix one reopens the loop
 execution:
   max_turns: 30
   timeout_seconds: 600

@@ -38,6 +38,8 @@ Show the proposed update and wait for confirmation, preserving the PR number, UR
 
 Mine the issue body and the branch's commit messages — the PR body summarizes what and why, translating the issue's structure, not re-deriving it:
 
+Include the current review's recorded blue findings under a **Review notes** heading in the PR body. These are accepted review notes, not scope changes.
+
 ```markdown
 ## Summary
 
@@ -46,6 +48,10 @@ Mine the issue body and the branch's commit messages — the PR body summarizes 
 ## Changes
 
 <Concrete bullets: what changed, file-by-file or concern-by-concern.>
+
+## Review notes
+
+<Recorded blue review findings from the current review; omit this section when none.>
 
 Closes #11
 ```

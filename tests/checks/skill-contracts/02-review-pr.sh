@@ -113,10 +113,10 @@ if not re.search(r"absent.{0,180}(?:fallback|existing).{0,180}(?:route|selection
     print("review:no-fallback-only-when-step-is-absent")
 if not re.search(r"focused.{0,220}after.{0,100}(?:main|R5).{0,180}(?:clear|green|blue)", review, re.I | re.S):
     print("review:focused-does-not-follow-main-clearance")
-if not re.search(r"green clears directly; blue and yellow.{0,180}(?:recorded note-in-PR|user chooses note-in-PR)", review, re.I | re.S):
-    print("review:blue-focused-dispatch-bypasses-r5-choice")
-if not re.search(r"green directly; blue and yellow only after the user chooses note-in-PR", new_feature, re.I):
-    print("new-feature:blue-focused-dispatch-bypasses-r5-choice")
+if not re.search(r"green or blue clears directly.{0,120}yellow requires the user's recorded note-in-PR choice", review, re.I | re.S):
+    print("review:focused-r5-blue-yellow-split-missing")
+if not re.search(r"green or blue clears directly; yellow only after the user chooses note-in-PR", new_feature, re.I):
+    print("new-feature:focused-r5-blue-yellow-split-missing")
 if not re.search(r"Focused verdict.{0,180}(?:aggregate|group).{0,120}(?:pending|current|round)|(?:aggregate|group).{0,120}Focused verdict", review, re.I | re.S):
     print("review:focused-aggregate-not-written-to-existing-field")
 if not re.search(r"(?:fix|changed).{0,180}(?:rerun|re-review).{0,180}(?:all|every).{0,100}reviewer", review, re.I | re.S):
@@ -132,6 +132,54 @@ if not re.search(r"Risk tier.{0,240}Focused verdict.{0,240}(?:pending|not requir
 PY
 )
 [ -z "$review_group_errs" ] && ok "main and focused reviewer groups preserve R5, risk, and re-review gates" || bad "reviewer-group consumer contract missing:$review_group_errs"
+
+# BLUE must be a single clear-to-proceed verdict: auto-record findings for the PR,
+# no default prompt, focused review still runs on high risk, and mixed aggregates
+# keep yellow/red decisions while preserving all findings.
+blue_unified_errs=$(python3 -B - <<'PY'
+import re
+from pathlib import Path
+
+review = Path("skills/review/SKILL.md").read_text()
+new_feature = Path("skills/new-feature/SKILL.md").read_text()
+open_pr = Path("skills/open-pr/SKILL.md").read_text()
+
+r5 = review.split("### R5. Verdict", 1)[1].split("## Act on the verdict", 1)[0]
+blue_bullet_match = re.search(r"- \*\*Blue\*\*(.*?)(?=\n- \*\*Yellow\*\*)", r5, re.S)
+blue_bullet = blue_bullet_match.group(1) if blue_bullet_match else ""
+focused = review.split("## Focused review", 1)[1].split("## Standalone mode", 1)[0]
+post_pr = review.split("## Post-PR validation", 1)[1].split("## Before starting", 1)[0]
+step7 = re.search(r"^## Step 7\b(.*?)(?=^## Step 8\b)", new_feature, re.M | re.S)
+step7_body = step7.group(1) if step7 else ""
+pr_body = open_pr.split("## Draft the PR body", 1)[1].split("## Show, confirm, open", 1)[0]
+
+if not re.search(r"BLUE.{0,120}noted for the PR, no prompt", review, re.I | re.S):
+    print("review:blue-header-still-prompt-shaped")
+if "Blue asks the user" in review:
+    print("review:blue-example-still-asks-user")
+if not re.search(r"record.{0,120}PR body", blue_bullet, re.I | re.S):
+    print("review:blue-r5-does-not-record-pr-note")
+if not re.search(r"advance to step 8", blue_bullet, re.I):
+    print("review:blue-r5-does-not-advance")
+if re.search(r"ask the user: fix now vs\. note-in-PR", blue_bullet, re.I):
+    print("review:blue-r5-still-prompts-by-default")
+if not re.search(r"explicitly ask", blue_bullet, re.I):
+    print("review:blue-r5-lacks-explicit-fix-path")
+if not re.search(r"green or blue clears directly", focused, re.I):
+    print("review:focused-still-asks-about-blue")
+if not re.search(r"yellow requires the user's recorded note-in-PR choice", focused, re.I):
+    print("review:focused-yellow-choice-lost")
+if not re.search(r"blue verdict with recorded PR notes.{0,160}clear to proceed", post_pr, re.I | re.S):
+    print("review:post-pr-does-not-accept-recorded-blue")
+if not re.search(r"blue.{0,160}recorded for the PR.{0,160}advance", step7_body, re.I | re.S):
+    print("new-feature:step7-blue-not-auto-recorded")
+if not re.search(r"yellow.{0,160}fix-now/note-in-PR", step7_body, re.I | re.S):
+    print("new-feature:step7-yellow-choice-lost")
+if "## Review notes" not in pr_body or not re.search(r"recorded blue review findings", pr_body, re.I):
+    print("open-pr:pr-body-does-not-carry-blue-notes")
+PY
+)
+[ -z "$blue_unified_errs" ] && ok "BLUE is auto-recorded for the PR without default prompts and keeps focused/yellow gates" || bad "BLUE contract is not unified:$blue_unified_errs"
 
 # First-publication recovery is authorized only after current Step 8 evidence
 # is rechecked; stale evidence rewinds and unreadable evidence remains pending.
