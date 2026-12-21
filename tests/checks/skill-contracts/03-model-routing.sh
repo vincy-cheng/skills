@@ -423,6 +423,7 @@ PY
 # pointer without duplicating the adapter attempt/review procedures.
 if custom_dispatch_errs=$(python3 -B - <<'PY'
 from pathlib import Path
+import re
 import sys
 sys.path.insert(0, "tests/lib")
 from sections import section
@@ -453,8 +454,13 @@ if not any(term in routing for term in ("before the first identity", "before any
 for fragment in ("authorize-stage", "bind-driver", "finalize --intent", "write_paths", "post_baseline"):
     if fragment in routing:
         print(f"routing:custom-detail-still-present:{fragment}")
-if not section(adapter, "Custom CLI dispatch"):
+custom = section(adapter, "Custom CLI dispatch")
+if not custom:
     print("adapter:no-custom-cli-dispatch-section")
+for fragment in ("Python 3", "macOS", "Claude Code", "native Codex", "one-shot",
+                 "bind-driver", "release-driver", "finalize --intent", "checkpoint"):
+    if fragment not in custom:
+        print(f"custom-dispatch:missing:{fragment}")
 if not section(adapter, "Durable custom CLI attempt interface"):
     print("adapter:no-durable-attempt-section")
 if "### Review a custom implementer result" not in adapter:
@@ -463,6 +469,19 @@ if not section(adapter, "Custom review batches"):
     print("adapter:no-custom-review-batches-section")
 if "codex exec --model" not in section(routing, "Thin-driver flow"):
     print("built-in-dispatch:missing-original-command")
+
+local_config = section(adapter, "Local configuration")
+for fragment, label in (
+    ("python3 scripts/custom-cli-adapter.py resolve --config PATH --lane LANE", "adapter:missing-resolver-command"),
+    ("first slash", "adapter:missing-exact-model-splitting"),
+    ("no-custom-adapter", "adapter:missing-inactive-route-behavior"),
+    ("invalid active custom route", "adapter:missing-invalid-selection-behavior"),
+    ("private probe receipt", "adapter:missing-private-receipt"),
+):
+    if fragment not in local_config:
+        print(label)
+if not re.search(r"missing or unreadable.{0,120}stop.{0,120}selected route", routing, re.I | re.S):
+    print("routing:missing-adapter-stop-behavior")
 
 task_loop = section(Path("skills/execute-tasks/SKILL.md").read_text(), "Subagent dispatch")
 report_step = task_loop.partition("\n4. **Handle the report:**")[2].partition("\n5. **Review the task yourself**")[0]

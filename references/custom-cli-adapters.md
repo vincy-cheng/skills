@@ -26,6 +26,12 @@ Add an absolute executable path to `.dev-flow/config.json`:
 }
 ```
 
+The resolver command is `python3 scripts/custom-cli-adapter.py resolve --config PATH --lane LANE`.
+
+For `cli:local/vendor/model/v2`, the resolver returns the canonical executable path, its SHA-256 digest, adapter name, and exact model ID `vendor/model/v2`. It splits the lane at the first slash and passes values as structured arguments; it does not evaluate a command string. Each configured value must be an absolute executable path, and only the selected entry is checked. Inactive lanes, including `cli:codex/<model>`, return `no-custom-adapter` without reading custom config. The built-in Codex driver keeps its original route. An invalid active custom route exits nonzero, reports the original route, and tells the user to correct `cli_adapters`. Missing config, invalid JSON or schema, an unknown adapter, and an invalid executable all block the route. `codex` is reserved; a same-name config entry cannot override it.
+
+The bridge invokes the executable in two stages, `probe` and `run`. Both use the role's enforced mode and exact selected model. The wrapper returns backend metadata through a separate pipe, and `run` must match a private probe receipt that pins the executable and effective non-secret settings. The driver blocks when it cannot verify the OS sandbox, the observed model, the permission mode, the settings identity, or the backend exit status. It keeps launcher credentials out of evidence and uses only declared environment names.
+
 Each adapter used for `probe` or `run` must explicitly declare `environment`, `credentials`, `forbidden_environment`, and `files` in its `cli_adapter_settings` entry. Each value is a list and may be empty. These lists identify non-secret environment settings, opaque credential variable names, environment names that must be absent, and files that affect routing. For example, a local credential name may be `GATEWAY_TOKEN`. Credential values pass to the launcher but are never logged, serialized, or hashed into evidence. Non-secret setting values and declared file contents contribute SHA-256 identities. The helper gives the launcher a clean environment. It reserves `PATH`, `HOME`, `TMPDIR`, and `LANG` for its fixed process settings and rejects those names in `environment` and `credentials`. It rejects a present disabled override before launch.
 
 The configured executable is invoked directly with an argument vector. The helper does not parse a shell command string. It sends these arguments:
