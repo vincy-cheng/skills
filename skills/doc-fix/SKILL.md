@@ -17,7 +17,7 @@ When this documentation work belongs to an active dev-flow run, require explicit
 
 Scope the scan to the task's planned documentation and the current task diff/worktree. Show proposed edits and wait for the user's confirmation before applying them. Keep the changed docs in the current task's verification and commit. Return changed paths, checks to rerun, and unresolved drift to `execute-tasks`; do not commit in this mode.
 
-For a custom implementer, record the confirmed paths on the active claim before applying edits. Follow the [documentation authorization procedure](../../references/model-routing.md#review-a-custom-implementer-result).
+For a custom implementer, record the confirmed paths on the active claim before applying edits. Follow the [documentation authorization procedure](../../references/custom-cli-adapters.md#review-a-custom-implementer-result).
 
 ## What to scan, in order of drift likelihood
 

@@ -14,7 +14,7 @@ The repo root follows the plugin format:
 - `.codex-plugin/plugin.json` — portable plugin identity and metadata for Codex, with an explicit `"skills": "./skills/"` pointer.
 - `commands/<name>.md` — slash commands, each with YAML frontmatter (`description`) and a Markdown body. `$ARGUMENTS` interpolates user input.
 - `skills/<name>/SKILL.md` — skills, each with YAML frontmatter (`name`, `description`) and a Markdown body that tells the agent how to run the skill.
-- `scripts/custom-cli-adapter.py` — custom external CLI launch and recovery. When changing role dispatch, permissions, or accepted evidence, read [model routing](references/model-routing.md#custom-cli-dispatch).
+- `scripts/custom-cli-adapter.py` — custom external CLI launch and recovery. Use [model routing](references/model-routing.md) for role and lane selection. When a configured custom CLI route is selected, read [custom CLI adapters](references/custom-cli-adapters.md#custom-cli-dispatch) before any identity or permission check.
 - `hooks/` — the session-help hooks module (`register.tsx` + pure parser `state.ts` + `*.test.ts`): status line, band `[ Flow ]` pane opener, pane (run card + Resume section + close button), step toast — the pane opens from that button (no slash command), all reading `docs/features/.feature-states/` live. `claude plugin validate` / `plugin test` are its authoritative gates; `tests/checks/07-hooks.sh` carries thin structural guards.
 - `evals/` — behavioral evals per skill, run manually.
 
