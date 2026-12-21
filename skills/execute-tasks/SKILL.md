@@ -35,7 +35,7 @@ Standalone mode (no state file) → there is no step 5 to return to; this skill 
 - The **project index** at `docs/agents/INDEX.md`, when present. Read it once and reuse it while current. Open only task-relevant references and use targeted reads. If the index is absent, continue with the existing project instructions.
 - The **plan** at `docs/features/plans/YYYY-MM-DD-<feat-name>.md` — read it once; note its Global Constraints and task list.
 - The **state file** — its **Tasks** section mirrors the plan. If it already has `[x]` tasks, resume at the first unchecked one (don't redo done work).
-- The repo's test + lint commands (e.g. `flutter test`, `pytest`, `npm test`, `cargo test`). Run them per task and for the final suite.
+- The repo's test + lint commands (e.g. `flutter test`, `pytest`, `npm test`, `cargo test`). Run the smallest required check per task. In dev-flow, Step 6 runs the full suite + lint; if the project mandates the full suite + lint in Step 5, run it there and record it as a Step 5 project-mandated check, then Step 6 still runs a fresh tester gate. In standalone mode, run the full suite before claiming done.
 
 ## Known documentation in build
 
@@ -75,7 +75,7 @@ The rest of this skill has a shared core (state-file updates, bounded recovery, 
 
 On every task start and complete, and every test run:
 - Flip the task's checkbox (`[ ]` → `[x]` on complete); bump **Updated**.
-- Refresh **Last verification** with the latest test + lint result. A green run clears any `⚠ test failing` annotation on that task.
+- Refresh **Last verification** with the latest verified scope and result. Record the exact commands and `PASS/FAIL/NOT RUN` results. In dev-flow, record the task, integration, known documentation, and project-mandated checks run here, without implying the Step 6 lint or tester gate has run. In standalone mode, record the full suite + lint result. A green run clears any `⚠ test failing` annotation on that task.
 - If a task's test is currently red, annotate its line `— ⚠ test failing: <one-line reason>`; clear when green. Leave passing/pending un-annotated.
 - For inline execution, record execution mode/model provenance in the state's execution note; do not create a separate report subsystem.
 - **Bump the index file row** — update the feat's row in `docs/features/.feature-states/.state.md` with the new **Updated** timestamp and re-sort newest-first. Status stays `execute`; just keep the row's timestamp honest so the index's "current/last run" stays accurate during a long execute.
@@ -84,7 +84,7 @@ Never stage or commit `docs/features/` (state, spec, plan, briefs). Stage the ta
 
 ## Inline mode — per-task loop
 
-For each unchecked task, in order. Use the smallest targeted RED/GREEN checks that prove the task’s behavior; keep task-completion checks and the after-all-tasks full test + lint suite separate.
+For each unchecked task, in order. Use the smallest targeted RED/GREEN checks that prove the task’s behavior; keep task-completion checks and Step 6’s independent full test + lint gate separate.
 
 1. **Read the task** — its `**Files:**` block names what to create/modify and which test covers it.
 2. **RED** — write the failing test for the task's behavior. Follow `dev-flow:tdd`: one behavior, clear name, test at a public seam with real code (no mocks unless unavoidable).
@@ -130,9 +130,9 @@ For a confirmed local implementer such as Ollama through a configured custom ada
 
 > Follow the task's TDD steps and run its required local checks, including lint, typecheck, and tests where the project requires them. If a check fails after implementation, fix the cause within the approved task scope and rerun the exact failed command. Allow at most two fix-and-rerun rounds total in this task attempt. The expected TDD RED result is not a repair round. Once the failed check passes, rerun all required task checks. Stop on a remaining failure after the second round or on a route, permission, tool, or scope blocker.
 >
-> In the existing report, record changed paths, repair rounds used, each command's `PASS` / `FAIL` / `NOT RUN`, test counts if available, and the first actionable error with relevant stack lines for any remaining blocker. Keep full results in the report and return the status and report path under the existing output contract.
+> In the existing report, record changed paths, repair rounds used, each command's `PASS/FAIL/NOT RUN`, test counts if available, and the first actionable error with relevant stack lines for any remaining blocker. Keep full results in the report and return the status and report path under the existing output contract.
 
-These rounds run inside the same worker invocation. Use the existing custom attempt disposition for a terminal failure. No additional dispatch, route change, or sandbox change follows from this check. The coordinator still runs the after-all-tasks checks and Step 6 still uses a fresh independent tester.
+These rounds run inside the same worker invocation. Use the existing custom attempt disposition for a terminal failure. No additional dispatch, route change, or sandbox change follows from this check. The coordinator still runs the after-all-tasks task-completion checks and Step 6 still uses a fresh independent tester.
 
 ## When a task gets stuck (both modes)
 
@@ -144,7 +144,8 @@ These rounds run inside the same worker invocation. Use the existing custom atte
 
 ## After all tasks
 
-- Run the **full test + lint suite** one more time. Update **Last verification** — this is the green signal the next step (review → PR) relies on.
+- In dev-flow mode, run every required task, integration, known documentation, and project-mandated check. Only hand off when every required check shows `PASS`. A `FAIL` or `NOT RUN` required check blocks here in execute. Do not run the full test + lint suite here unless the project mandates it; if it is mandated, run it and record that result, then Step 6 still runs a fresh tester gate.
+- Update **Last verification** with the exact scope and results: the commands run, `PASS/FAIL/NOT RUN` per required check, and the Step 5 evidence scope. In dev-flow, record task, integration, known documentation, and project-mandated checks, then hand off to Step 6 for the full suite, lint, and honesty scan. In standalone mode, run the full test + lint suite yourself before claiming done.
 - In subagent-dispatch lanes (`session`/`claude:`/`cli:`): `docs/features/.sdd/<feat-name>/` (and `.routing/<feat>/` on the cli lane) is no longer needed for dispatch — but check before deleting: any **report or brief** still cited by the run's verification evidence, review reports, or open repair findings **stays**, along with the linked artifacts those references need to stay readable (a cited report's requirements brief travels with it). Deleting only safe-to-delete leftovers is a plain `rm` of named leftovers — never a broader cleanup. The git history is the record for committed work, not for these local evidence chains.
 - Do **not** open the PR here — that's dev-flow step 9. Do **not** run any branch-finishing skill — this workflow's merge is manual (step 10), not a local merge.
 - Hand back to `/new-feature`: it invokes `dev-flow:test` (step 6) next, then `dev-flow:review` (step 7), then advances to step 8.

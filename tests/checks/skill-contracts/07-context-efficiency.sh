@@ -3,8 +3,9 @@
 
 context_errs=$(python3 -B - <<'PY'
 import re
-from pathlib import Path
 import sys
+from pathlib import Path
+
 sys.path.insert(0, "tests/lib")
 from sections import section
 
@@ -59,7 +60,11 @@ fi
 
 boundary_errs=$(python3 -B - <<'PY'
 import re
+import sys
 from pathlib import Path
+
+sys.path.insert(0, "tests/lib")
+from sections import section
 
 errors = []
 
@@ -120,7 +125,48 @@ if not re.search(r"[Rr]epository.{0,240}HEAD SHA.{0,240}Base ref.{0,240}Base SHA
 # Execution keeps small probes small and separates task completion from full gates.
 require("skills/execute-tasks/SKILL.md", r"smallest targeted.{0,120}(?:RED|GREEN|check|test)", "targeted-implementation-checks")
 require("skills/execute-tasks/SKILL.md", r"task-completion checks?", "task-completion-checks")
-require("skills/execute-tasks/SKILL.md", r"after-all-tasks.{0,500}full test.{0,200}lint", "after-all-full-suite")
+# Step 5 records targeted task checks; Step 6 independently owns the full suite.
+execution_skill = Path("skills/execute-tasks/SKILL.md").read_text()
+new_feature_skill = Path("skills/new-feature/SKILL.md").read_text()
+after_all_body = section(execution_skill, "After all tasks")
+step5_body = section(new_feature_skill, "Step 5")
+shared_body = section(execution_skill, "Shared: state-file updates")
+if not after_all_body:
+    errors.append("execute-tasks:after-all-section-missing")
+if "Run the **full test + lint suite** one more time" in after_all_body:
+    errors.append("execute-tasks:after-all-unconditional-full-suite")
+if not re.search(r"dev-flow mode.{0,400}required", after_all_body, re.I | re.S):
+    errors.append("execute-tasks:after-all-in-flow-completion")
+if not re.search(r"every required.{0,400}PASS", after_all_body, re.I | re.S):
+    errors.append("execute-tasks:required-checks-pass")
+if not re.search(r"(?:FAIL|NOT RUN).{0,240}(?:required|block|stop)", after_all_body, re.I | re.S):
+    errors.append("execute-tasks:failed-or-not-run-blocks")
+if not re.search(r"project[ -]?mandated.{0,300}full (?:test \+ lint|suite \+ lint)", after_all_body, re.I | re.S):
+    errors.append("execute-tasks:project-mandated-suite-exception")
+if not re.search(r"Step 6.{0,300}fresh tester", after_all_body, re.I | re.S):
+    errors.append("execute-tasks:fresh-step6-required")
+if not re.search(r"standalone.{0,350}full (?:test \+ lint|suite \+ lint)", after_all_body, re.I | re.S):
+    errors.append("execute-tasks:standalone-full-suite")
+if not re.search(r"verified scope.{0,300}result", shared_body, re.I | re.S):
+    errors.append("execute-tasks:shared-last-verification-scope")
+if re.search(r"latest test \+ lint result", shared_body, re.I | re.S):
+    errors.append("execute-tasks:shared-last-verification-implies-lint")
+if not step5_body:
+    errors.append("new-feature:step5-section-missing")
+if "and the suite is green" in step5_body:
+    errors.append("new-feature:step5-blanket-suite")
+if not re.search(r"every required.{0,400}PASS", step5_body, re.I | re.S):
+    errors.append("new-feature:step5-required-checks-pass")
+if not re.search(r"Step 6.{0,300}fresh tester", step5_body, re.I | re.S):
+    errors.append("new-feature:step5-fresh-step6-required")
+if not re.search(r"project[ -]?mandated.{0,300}full (?:test \+ lint|suite \+ lint)", step5_body, re.I | re.S):
+    errors.append("new-feature:step5-project-mandated-suite-exception")
+if not re.search(r"do not use implementer task checks as tester evidence", step5_body, re.I | re.S):
+    errors.append("new-feature:step5-tester-separation")
+if not re.search(r"\*\*Last verification\*\* — most recent verification result.{0,400}PASS/FAIL/NOT RUN", new_feature_skill, re.I | re.S):
+    errors.append("new-feature:last-verification-scope-and-results")
+if not re.search(r"full test suite and lint", Path("skills/test/SKILL.md").read_text()):
+    errors.append("test:independent-full-suite")
 require("skills/execute-tasks/SKILL.md", r"known documentation.{0,180}in-flow context", "build-doc-fix-context")
 require("skills/doc-fix/SKILL.md", r"Goal status.{0,160}`execute`.{0,160}any other status for that associated active run.{0,100}stop", "doc-fix-active-run-gate")
 
