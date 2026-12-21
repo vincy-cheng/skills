@@ -127,6 +127,11 @@ require("skills/doc-fix/SKILL.md", r"Goal status.{0,160}`execute`.{0,160}any oth
 # Step 6 remains the only independent full-suite gate.
 require("skills/test/SKILL.md", r"only independent full-suite gate", "independent-full-suite-gate")
 
+require("skills/brainstorm/SKILL.md", r"behavior contract.*?observable acceptance.*?repository evidence", "spec-contract")
+require("skills/execute-tasks/SKILL.md", r"## Local implementer verification.*?rerun the exact failed command.*?at most two fix-and-rerun rounds.*?same worker invocation.*?fresh independent tester", "bounded-local-repair")
+require("skills/review/SKILL.md", r"fresh isolated context.*?complete scoped diff.*?git status --short --untracked-files=all.*?matching Step 6 test report", "review-scope-and-test-evidence")
+require("references/model-routing.md", r"## Harness usage diagnosis.*?request log.*?same harness.*?three fresh sessions.*?quota balance", "controlled-usage-diagnosis")
+
 # Review is not a rerun of the test gate, and its concise return must not hide findings.
 require("skills/review/SKILL.md", r"orchestrator.{0,200}(?:read|reads).{0,200}(?:review )?report", "review-report-read")
 require("skills/review/SKILL.md", r"decision-relevant findings?", "decision-findings")

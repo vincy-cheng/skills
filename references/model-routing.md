@@ -26,6 +26,14 @@ Keep full logs and findings in the role’s local report. Keep the transport ret
 
 Evidence reuse requires the same evidence type and the required producer, plus the complete evidence tuple: repository, HEAD SHA, Base ref, Base SHA, report path, and relevant working-tree state. Implementation evidence and tester evidence remain separate. Revalidate when code, requirements, or evidence identity changes. Stop instead of advancing on stale evidence, a relevant uncommitted path, a missing report, an unavailable reference, or a failed dispatch.
 
+## Harness usage diagnosis
+
+Use this checklist on demand when model usage is higher than expected. Preserve the active run's saved routes and evidence. Run diagnostic prompts in separate sessions and keep credentials and raw prompts out of shared findings.
+
+1. Inspect the harness or provider request log for retry, summarization or context compaction, and background-work events. Record timestamps, request counts and IDs, and input, cached input, and output tokens where exposed. Mark unavailable measurements as unknown.
+2. In the same harness, fix the provider, exact model, and prompt (`Reply with OK only.`). Change one setting between A and B, such as tool definitions or MCP availability. If settings have to change together, record the group and leave the effect of each setting unresolved.
+3. Per setting, run three prompts in three fresh sessions, then three turns in one new session. Compare fresh-session request counts and input tokens across settings, then compare how counts and tokens change across turns. Match extra requests to logged events before attributing a cause. Treat the sample as diagnostic and leave the cause unresolved when only a quota balance is available. A different client or web app uses a different baseline.
+
 ## While delegated work runs
 
 Use the host's completion notification or a blocking wait for pending workers. Prefer one wait for the pending set when the host supports it. If a timeout is required, use the longest practical host-supported interval for the expected work. A timeout alone does not establish progress or failure. On an unchanged timeout, continue the blocking wait without rereading the worktree, sending a status request, or dispatching a replacement. Check the worktree and reports when a worker finishes, requests help, or reaches a task checkpoint.

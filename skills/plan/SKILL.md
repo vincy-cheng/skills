@@ -42,7 +42,7 @@ docs/features/plans/YYYY-MM-DD-<feat-name>.md
 In this order:
 
 1. **Overview** — one paragraph; what changes end-to-end; links the spec (a `docs/features/specs/YYYY-MM-DD-<feat-name>-design.md` path — never linked from committed files).
-2. **Global Constraints** — rules every task inherits: conventions, never-commit rules, commit style, suite-green requirement.
+2. **Global Constraints** — rules every task inherits: conventions, never-commit rules, commit style, suite-green requirement, and confirmed repository verification commands. Resolve spec paths and interfaces marked for verification against the repository before assigning them to tasks. Flag any required command that still needs confirmation.
 3. **Flow Chart** — mandatory (see below).
 4. **File Structure** — the files created/modified, as a tree keyed to tasks.
 5. **Tasks** — the task list (rules below).

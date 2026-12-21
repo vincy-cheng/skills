@@ -101,6 +101,8 @@ Per-task subagent isolation: the implementer sees only its task, you stay clean 
 
 **Context lifecycle (from the state file's Implementer context pick):** `per-task` runs the loop below as-is. Under `shared`, the first dispatch **starts the worker**; each later task is a **follow-up to that same worker** — the conversation carries the tasks' shared context (exact symbols, wording, decisions) instead of being rebuilt per dispatch. The loop shape is otherwise identical: one task at a time, and every task keeps its own brief, its own TDD cycle, its own report, and your coordinator check — shared context never merges task verification or report boundaries.
 
+For a confirmed local route such as Ollama, include **Local implementer verification** in the task brief.
+
 For each unchecked task, in order:
 
 1. **Write the brief** to `docs/features/.sdd/<feat-name>/task-N-brief.md` — the task's full text from the plan plus exact values (signatures, test cases, magic strings) the implementer must use verbatim. The brief is the single source of requirements; the dispatch prompt points to it, not the whole plan. Give fresh workers only the project links or excerpts needed for that task. On a `shared` follow-up, **do not re-send shared guidance already delivered and unchanged** (the worker has it); a follow-up brief carries only what changed since the last dispatch or could not be confirmed as delivered — if delivery of some prior guidance can't be confirmed, reload it rather than assume. This mirrors #107's context-reuse rules: reuse unchanged guidance, reload on change or on losing the ability to establish the version.
@@ -121,6 +123,16 @@ For each unchecked task, in order:
 7. **Update the state file** (shared rules above) — under `shared`, include the worker handle (how to reach it) and the current task scope in the execution note, so a resume or repair can recheck against live state.
 
 Keep your own context clean: everything you paste into a dispatch and everything a subagent prints back stays resident. Hand artifacts over as files (brief, report), not inline dumps.
+
+## Local implementer verification
+
+For a confirmed local implementer such as Ollama through a configured custom adapter, add the instructions below to the existing task brief before dispatch. Reuse the approved task contract and confirmed repository commands. If the selected route cannot run required checks within its execution boundary, mark them `NOT RUN`, report the blocker through the existing role contract, and keep the task unchecked.
+
+> Follow the task's TDD steps and run its required local checks, including lint, typecheck, and tests where the project requires them. If a check fails after implementation, fix the cause within the approved task scope and rerun the exact failed command. Allow at most two fix-and-rerun rounds total in this task attempt. The expected TDD RED result is not a repair round. Once the failed check passes, rerun all required task checks. Stop on a remaining failure after the second round or on a route, permission, tool, or scope blocker.
+>
+> In the existing report, record changed paths, repair rounds used, each command's `PASS` / `FAIL` / `NOT RUN`, test counts if available, and the first actionable error with relevant stack lines for any remaining blocker. Keep full results in the report and return the status and report path under the existing output contract.
+
+These rounds run inside the same worker invocation. Use the existing custom attempt disposition for a terminal failure. No additional dispatch, route change, or sandbox change follows from this check. The coordinator still runs the after-all-tasks checks and Step 6 still uses a fresh independent tester.
 
 ## When a task gets stuck (both modes)
 
