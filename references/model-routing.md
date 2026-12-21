@@ -4,7 +4,7 @@ Single source of truth for dev-flow's model routing: lane semantics, config sche
 
 Before composing any native or CLI dispatch brief, load `references/output-style.md` from the plugin root and include its actual contents in the brief. Isolated reviewers and drivers must receive the reference directly; they cannot rely on parent context. Preserve each role's existing report contract and required evidence.
 
-Roles: **implementer** (execute-tasks step 5, one per task), **tester** (test step 6), **reviewer** (brainstorm red-team, plan review, and step-7 main and focused review). Select the host before interpreting routing settings: Codex reviewers follow **Codex reviewer model** (`codex_reviewer_model`) and Codex native implementation follows **Codex implementer model** (`codex_implementer_model`) below; Claude Code uses the lanes below. Tester routing is unchanged.
+Roles: **implementer** (execute-tasks step 5, one per task), **tester** (test step 6), **reviewer** (brainstorm red-team, plan review, and step-7 main and focused review). Select the host before interpreting routing settings: Codex reviewers follow **Codex reviewer model** (`codex_reviewer_model`) and Codex native implementation follows **Codex implementer model** (`codex_implementer_model`) below; Claude Code uses the lanes below. Codex native testing follows **Codex tester model** (`codex_tester_model`).
 
 ## Isolated brief boundary
 
@@ -171,12 +171,14 @@ Optional settings in `.dev-flow/config.json` (per-repo, gitignored, per-machine 
     "reviewer": "cli:codex/gpt-5.3-codex"
   },
   "codex_reviewer_model": "<available-native-model>",
-  "codex_implementer_model": "<available-native-model>"
+  "codex_implementer_model": "<available-native-model>",
+  "codex_tester_model": "<available-native-model>"
 }
 ```
 
 - `codex_reviewer_model` is an optional top-level string for Codex reviewers only. Replace the example placeholder with the exact requested model name, or omit the key for the session default. See **Codex reviewer model** below.
 - `codex_implementer_model` is an optional top-level string for Codex native implementation subagents only. Its validation, saved-choice grammar, and dispatch rules are in **Codex implementer model** below.
+- `codex_tester_model` is an optional top-level string for Codex native test subagents. See **Codex tester model** below.
 - On Claude Code, each `roles` key maps a role to a lane value from `## Lanes`; the remaining lane rules in this section apply to that host.
 - Omitted role → that role behaves exactly as before (implementer: the current default flow; tester: session; `reviewer`: session for all three judgment roles it feeds — step-7 review per the step-5 ask; brainstorm red-team and the plan review pass pinned to `session` directly).
 - The whole `roles` key omitted → zero-change default.
@@ -249,6 +251,14 @@ A saved run choice precedes configuration: the user's confirmed execution choice
 Validate config JSON/root/schema/type before implementation task work, then validate the active confirmed or saved selection per **Native model validation** below. An unreadable config file, malformed JSON, or a non-object top level is invalid config, not an absent setting. A present `codex_implementer_model` must be a nonempty string that is not whitespace-only; reject any non-string value, including null, boolean, number, array, and object values, plus empty and whitespace-only strings. Do not trim aliases or translate model names. Validate a selected native implementation model before every native implementation dispatch and retry. If the active path is inline or CLI, acknowledge that the native setting is unused and do not reinterpret the lane; an unavailable inactive configured default does not block an active saved or unrelated lane choice.
 
 For native execution, pass the validated string exactly as the native subagent `model` argument. When the user confirms a session default, omit `model`; use fresh isolated context, including `fork_turns: "none"` where the native tool exposes it. Revalidate the authoritative restriction and tool support before every native dispatch and retry, per **Native model validation**. An authoritative restriction, unsupported pinning, invalid config, or a rejected native dispatch produces **BLOCKED** with no fallback; preserve the dispatch error's original reason. Report the setting, cause, and correction/resume hint, then leave the workflow status and task progress honest. Never switch the model, execution mode, lane, or backend silently.
+
+## Codex tester model
+
+On Codex, `codex_tester_model` prefills a native `session` tester in the Step 5 combined Roles ask or the standalone test ask. It is independent of `codex_implementer_model`. If the configured Tester lane conflicts, present the native prefill and the configured lane for explicit resolution, as with Implementer. A `claude:<name>` lane is only usable on Claude Code. On Claude Code, ignore the Codex tester key and state field entirely, including malformed values.
+
+In dev-flow, persist the confirmed Tester lane and an optional **Codex tester model** field outside the Roles block. Record the exact native model or `_(session default)_` for `session`, or `_(not used — cli)_` for an explicit CLI lane. An explicit override affects only Tester and survives later config edits. On resume and retry, use the saved choice. A legacy run without this field retains its saved Tester routing until the user explicitly changes it. Standalone test uses the choice confirmed in its own ask.
+
+Validate the config and native model setting types as for Implementer. Use **Native model validation** for the active native Tester selection before every dispatch and retry. Pass the exact selected value as `model`; omit `model` for session default. Use a fresh isolated native subagent for every test gate or retest, including `fork_turns: "none"` where supported. The Tester always runs separately from Implementer, including when both use the same model. For an explicitly confirmed CLI lane, the native setting is unused; preserve the lane. A rejected native dispatch blocks with the original reason and no fallback.
 
 ## Implementer context
 
@@ -328,4 +338,4 @@ All lanes, all roles:
 
 ## Scope
 
-Claude Code uses the `roles` lanes. Codex uses its native reviewer and implementation settings where applicable and supports explicitly selected external lanes for implementers and testers. This reference owns role routing. The custom CLI helper applies the permission, evidence and recovery contract for the selected external lane.
+Claude Code uses the `roles` lanes. Codex uses its native reviewer, implementer, and tester settings where applicable and supports explicitly selected external lanes for implementers and testers. This reference owns role routing. The custom CLI helper applies the permission, evidence and recovery contract for the selected external lane.

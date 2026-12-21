@@ -36,7 +36,7 @@ Standalone mode (no state file) → there is no step 6; ask the Tester lane your
 
 ## The tester lane (dev-flow mode: read, don't ask)
 
-In dev-flow mode the orchestrator already asked the combined Roles ask at step 5 and wrote the picks to the state file's Roles block — read the Tester line; don't re-ask. A missing block or line is a skipped ask: stop and report it per `## Before starting` — never fill it in from here. In standalone mode ask the user, default `session`.
+In dev-flow mode the orchestrator already asked the combined Roles ask at step 5 and wrote the picks to the state file's Roles block — read the Tester line and, on Codex, the saved **Codex tester model** per the [routing contract](../../references/model-routing.md#codex-tester-model); don't re-ask. A missing block or line is a skipped ask: stop and report it per `## Before starting` — never fill it in from here. In standalone mode ask the user, default `session`, and on Codex prefill the native Tester model using the same contract.
 
 ## Dispatch the tester subagent
 
@@ -44,7 +44,8 @@ Spawn **one** fresh tester subagent on the Tester lane. Never run the gate inlin
 
 **Lane shapes:**
 
-- **`session` / `claude:<name>`** → Agent-tool dispatch, shape per `## Model routing`'s resolution rule.
+- **Codex native `session`** → dispatch a fresh native subagent with the confirmed Tester model per **Codex tester model**.
+- **Claude Code `session` / `claude:<name>`** → Agent-tool dispatch, shape per `## Model routing`'s resolution rule.
 - **Built-in `cli:codex/<model>`** → thin-driver flow per `references/model-routing.md`: the driver composes the brief + report contract (copied **verbatim at runtime** from this skill's brief/report sections above) into `docs/features/.routing/<feat>/`, runs the CLI (`--sandbox workspace-write` per the routing doc's sandbox map), and the external model writes its full report to the same `docs/features/.test/<feat-name>/test-report.md` path. **Known limitation:** a suite needing network installs fails under the sandbox — a known BLOCKED with a resume hint, never a false red. Availability failures → BLOCKED stop-and-ask, never a silent downgrade.
 - **Configured `cli:<tool>/<model>`** → [Custom CLI dispatch](../../references/model-routing.md#custom-cli-dispatch) for the tester. The driver returns the accepted tester report to the existing test gate. The tester can write its report and any explicitly authorized test-output files.
 

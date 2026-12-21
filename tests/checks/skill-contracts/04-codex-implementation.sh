@@ -69,6 +69,14 @@ if not re.search(r"unused", step5, re.I):
     print("new-feature:step5-no-unused-ack")
 if not re.search(r"Tester", step5) or not re.search(r"Reviewer", step5):
     print("new-feature:step5-no-all-roles-pair")
+tester_field = "**Codex tester model**"
+tester_route = section(Path("references/model-routing.md").read_text(), "Codex tester model")
+test_dispatch = section(Path("skills/test/SKILL.md").read_text(), "Dispatch the tester subagent")
+if ("**Codex tester model:**" not in state or
+        not all(marker in step5 for marker in ("codex_tester_model", tester_field, "separate override for each role")) or
+        not all(marker in tester_route for marker in ("saved choice", "Native model validation", "no fallback")) or
+        not all(marker in test_dispatch for marker in ("Codex native", "fresh native subagent", tester_field))):
+    print("native-tester:missing-independent-prefill-saved-choice-or-dispatch")
 try:
     et = Path("skills/execute-tasks/SKILL.md").read_text()
 except FileNotFoundError:
@@ -363,14 +371,14 @@ except OSError as error:
     bootstrap_text = ""
 branch_config = re.search(r"^### 3\. Branch config\n(.*?)(?=^### |\Z)", bootstrap_text, re.M | re.S)
 bootstrap_config = branch_config[1] if branch_config else ""
-for key in ("codex_reviewer_model", "codex_implementer_model"):
+for key in ("codex_reviewer_model", "codex_implementer_model", "codex_tester_model"):
     if key not in bootstrap_config:
         print(f"bootstrap:{key}-not-preserved")
 if not re.search(r"preserve.{0,360}(codex_reviewer_model|both.{0,80}native|codex_implementer_model)", bootstrap_config, re.I | re.S):
     print("bootstrap:no-preserve-native-overrides")
 default_blocks = re.findall(r"```json\s*(.*?)```", bootstrap_config, re.S)
-if any('"codex_reviewer_model"' in block or '"codex_implementer_model"' in block
-       for block in default_blocks):
+if any(f'"{key}"' in block for block in default_blocks
+       for key in ("codex_reviewer_model", "codex_implementer_model", "codex_tester_model")):
     print("bootstrap:native-model-pinned-by-default")
 if not re.search("choose a model|never choose a model", bootstrap_config, re.I):
     print("bootstrap:no-no-model-choice-rule")

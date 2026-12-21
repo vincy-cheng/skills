@@ -65,11 +65,14 @@ Configure `codex_reviewers` for Codex or `reviewers` for Claude Code. Every revi
     "focused_review": ["session", "claude:<model-name>"]
   },
   "codex_reviewer_model": "<available-native-model>",
-  "codex_implementer_model": "<available-native-model>"
+  "codex_implementer_model": "<available-native-model>",
+  "codex_tester_model": "<available-native-model>"
 }
 ```
 
 On Codex, `inline` uses the session model and `session` uses a native subagent. The confirmed implementation model is saved for resume. An unavailable model blocks dispatch. Claude Code uses `roles.implementer`. CLI routes are unchanged by the native settings.
+
+Set `codex_implementer_model` and `codex_tester_model` to prefill separate native worker models for Codex. Confirm or override each model in Step 5. Step 6 uses the saved Tester model in a fresh subagent, including when both roles use the same model.
 
 See [model routing](references/model-routing.md#per-step-reviewer-groups) for valid lanes, fallback order, and review requirements.
 
