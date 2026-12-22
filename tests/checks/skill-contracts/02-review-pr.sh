@@ -182,6 +182,53 @@ PY
 )
 [ -z "$blue_unified_errs" ] && ok "BLUE is auto-recorded for the PR without default prompts and keeps focused/yellow gates" || bad "BLUE contract is not unified:$blue_unified_errs"
 
+# Existing PR repairs fetch and verify the latest body before preview, update only the
+# managed Review notes section, show the actual body change with commits, and persist it
+# only after authorized push success. Sync-only mode remains free of PR edits.
+if ! existing_pr_note_errs=$(python3 -B - <<'PY'
+import re
+from pathlib import Path
+
+open_pr = Path("skills/open-pr/SKILL.md").read_text()
+repair = open_pr.split("## Existing PR repair loop", 1)[1].split("## Draft the PR body", 1)[0]
+sync_match = re.search(r"^## Sync the issue body\n(.*?)(?=^## Record and hand back\n)", open_pr, re.M | re.S)
+sync = sync_match.group(1) if sync_match else ""
+for phrase in (
+    "Fetch the latest PR body before showing the update",
+    "verify the unchanged body and PR identity",
+    "managed **Review notes** section",
+    "Add a first note",
+    "replace changed notes",
+    "remove stale notes",
+    "skip identical notes",
+    "Show the actual body change and the commits together",
+    "persist the confirmed body only after the authorized push succeeds",
+    "Do not clobber human text",
+    "Sync-only mode makes no PR edits",
+):
+    if phrase not in repair:
+        print("open-pr:repair-missing-" + phrase.replace(' ', '-').replace('*', ''))
+ordered = (
+    "Fetch the latest PR body before showing the update",
+    "verify the unchanged body and PR identity",
+    "Show the actual body change and the commits together",
+    "persist the confirmed body only after the authorized push succeeds",
+)
+positions = [repair.find(phrase) for phrase in ordered]
+if -1 not in positions and positions != sorted(positions):
+    print("open-pr:repair-required-order")
+if "No PR create, update, push, merge, or branch writes in this mode" not in sync:
+    print("open-pr:sync-only-still-permits-pr-edits")
+PY
+)
+then
+    bad "Existing PR note repair contract check did not complete"
+elif [ -n "$existing_pr_note_errs" ]; then
+    bad "Existing PR note repair contract missing:$existing_pr_note_errs"
+else
+    ok "Existing PR repairs fetch, verify, update, and persist managed Review notes in order without touching sync-only mode"
+fi
+
 # Step 10 and Step 11 details live in lazy-loaded references; the orchestrator
 # verifies the status gate, loads exactly the matching procedure, and stops on a
 # missing or unreadable reference without losing the current status.

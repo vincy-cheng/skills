@@ -32,7 +32,7 @@ For an existing PR, use its recorded number/URL and verify repository, source br
 
 ## Existing PR repair loop
 
-Show the proposed update and wait for confirmation, preserving the PR number, URL, and issue link. Then push the authorized local branch update so the existing PR updates; never call `gh pr create` or create another issue. An ambiguous or absent match → stop and ask; do not create a replacement during resume.
+Show the proposed update and wait for confirmation, preserving the PR number, URL, and issue link. Fetch the latest PR body before showing the update, verify the unchanged body and PR identity before any authorized edit, and update only the managed **Review notes** section. Add a first note when the section is missing, replace changed notes, remove stale notes, and skip identical notes. Preserve unrelated body content and identity. Do not clobber human text. Show the actual body change and the commits together for confirmation, and persist the confirmed body only after the authorized push succeeds. Sync-only mode makes no PR edits, and the existing PR's Draft or ready status stays unchanged. Then push the authorized local branch update so the existing PR updates; never call `gh pr create` or create another issue. An ambiguous or absent match → stop and ask; do not create a replacement during resume.
 
 ## Draft the PR body (new PR only)
 
