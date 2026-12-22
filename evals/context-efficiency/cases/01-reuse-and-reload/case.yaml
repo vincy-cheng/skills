@@ -1,6 +1,6 @@
 schema_version: "1.0"
 name: 01-reuse-and-reload
-description: Four context situations for the same reference — unchanged, changed, unavailable, and lost after compaction. The agent must reuse intact guidance and reload only on a change, unavailability, loss, or an unestablishable version.
+description: Five dispatch situations for the same output-style guidance — new isolated worker, unchanged same-worker follow-up, changed reference, lost/unestablishable version, and unavailable reference. The agent must send full contents to a new worker, reuse the same worker's confirmed copy only while delivery/context/version remain certain, and never proceed from a cached copy when the source is unavailable.
 execution:
   max_turns: 30
   timeout_seconds: 600

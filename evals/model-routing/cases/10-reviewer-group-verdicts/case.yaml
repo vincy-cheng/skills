@@ -1,6 +1,6 @@
 schema_version: "1.0"
 name: 10-reviewer-group-verdicts
-description: "All-reviewer clearance, severity aggregation, attribution, and adjudication"
+description: "All-reviewer clearance, severity aggregation, compact driver relay, attribution, and adjudication"
 execution:
   max_turns: 30
   timeout_seconds: 600

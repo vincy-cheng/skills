@@ -234,3 +234,103 @@ if [ -z "$eval_errs" ]; then
 else
   bad "context-efficiency eval evidence missing:$eval_errs"
 fi
+
+
+# Task 5 (#138): style reuse is delivery/context/version-bound, and reviewer
+# transports stay compact while full reports remain local and readable.
+relay_style_errs=$(python3 -B - 2>&1 <<'PYINNER'
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "tests/lib")
+from sections import section
+
+errors = []
+
+def require(body, pattern, label, flags=re.I | re.S):
+    if not re.search(pattern, body, flags):
+        errors.append(label)
+
+def role_line(body, role):
+    m = re.search(rf"(?m)^\s*- \*\*{re.escape(role)}:\*\*(.*?)(?=^\s*- \*\*|\Z)", body, re.S)
+    return m.group(1) if m else ""
+
+style = Path("references/output-style.md").read_text()
+routing = Path("references/model-routing.md").read_text()
+review = Path("skills/review/SKILL.md").read_text()
+test_skill = Path("skills/test/SKILL.md").read_text()
+execute_skill = Path("skills/execute-tasks/SKILL.md").read_text()
+routing_payload = section(routing, "Thin-driver flow")
+test_dispatch = section(test_skill, "Dispatch the tester subagent")
+execute_dispatch = section(execute_skill, "Subagent dispatch")
+main_dispatch = section(review, "Dispatch the reviewer subagent")
+focused_dispatch = section(review, "Focused review")
+
+implementer_line = role_line(routing_payload, "implementer")
+tester_line = role_line(routing_payload, "tester")
+reviewer_line = role_line(routing_payload, "reviewer")
+native_report = re.search(r"(?m)^\s*6\. (?:The )?\*\*[Rr]eport contract:\*\*(.*?)(?=\n\n|\Z)", test_dispatch, re.S)
+native_report_body = native_report.group(1) if native_report else ""
+native_return = re.search(r"return message holds(.*?)(?=\*\*Re-run|$)", native_report_body, re.S | re.M)
+native_return_body = native_return.group(1) if native_return else ""
+
+if not re.search(r"same worker|shared worker|follow-?up|already (?:received|delivered|available)|unchanged", style, re.I):
+    errors.append("output-style:no-worker-reuse-rule")
+if not re.search(r"each new isolated subagent", style, re.I):
+    errors.append("output-style:no-new-isolated-subagent-rule")
+if not re.search(r"driver", style, re.I):
+    errors.append("output-style:no-driver-rule")
+if "full findings verbatim" in (routing + review).lower():
+    errors.append("reviewer-transport:duplicate-full-findings-relay")
+if "saves that report verbatim" not in routing:
+    errors.append("routing:no-read-only-reviewer-full-capture")
+if "RED-phase test output" not in routing:
+    errors.append("routing:no-implementer-red-capture")
+if "fix now" not in review.lower() or "note-in-pr" not in review.lower():
+    errors.append("review:missing-yellow-decision-options")
+if "stale report" not in routing.lower():
+    errors.append("routing:no-stale-report-fail-closed")
+
+require(routing_payload, r"exit status.*?required evidence.*?(?:blockers?|decisions?)", "routing:shared-relay-blockers")
+require(implementer_line, r"report path", "routing:implementer-report-path")
+require(implementer_line, r"concerns|Execution model", "routing:implementer-role-extras")
+if re.search(r"failure list", tester_line, re.I):
+    errors.append("routing:tester-failure-list-relay")
+require(tester_line, r"report path", "routing:tester-report-path")
+require(tester_line, r"one-line summary", "routing:tester-compact-fields")
+require(tester_line, r"counts", "routing:tester-counts")
+require(reviewer_line, r"report path", "routing:reviewer-report-path")
+require(reviewer_line, r"required evidence", "routing:reviewer-required-evidence")
+require(routing_payload, r"coordinator reads.*?report|reads the report.*?coordinator|orchestrator reads.*?report", "routing:coordinator-report-read")
+
+require(native_report_body, r"report path", "test:native-report-path")
+require(native_report_body, r"blockers?|decisions?", "test:native-blockers-or-decisions")
+if "only" in native_return_body:
+    errors.append("test:native-return-says-only")
+if re.search(r"failure list", native_report_body, re.I):
+    errors.append("test:native-failure-list")
+require(native_report_body, r"coordinator reads.*?report|read the report before acting", "test:native-coordinator-report-read")
+
+require(execute_dispatch, r"report path.*?(?:status, commits, one-line test summary|status, commits)|(?:status, commits, one-line test summary|status, commits).*?report path", "execute:implementer-report-path")
+require(execute_dispatch, r"concerns", "execute:implementer-concerns")
+require(execute_dispatch, r"Execution model", "execute:implementer-execution-model")
+
+require(main_dispatch, r"report path.*?verdict|verdict.*?report path", "review:main-report-path")
+require(main_dispatch, r"orchestrator.*?reads the report|reads the report.*?orchestrator", "review:main-orchestrator-report-read")
+require(focused_dispatch, r"report path.*?verdict|verdict.*?report path", "review:focused-report-path")
+require(focused_dispatch, r"orchestrator.*?reads the report|reads the report.*?orchestrator", "review:focused-orchestrator-report-read")
+
+if errors:
+    print("\n".join(errors))
+    sys.exit(1)
+PYINNER
+)
+relay_style_rc=$?
+if [ "$relay_style_rc" -ne 0 ]; then
+  bad "output-style/reviewer-transport contract could not run:$relay_style_errs"
+elif [ -z "$relay_style_errs" ]; then
+  ok "output style reuse is delivery-bound and role transports stay compact with report paths"
+else
+  bad "output-style/reviewer-transport contract missing:$relay_style_errs"
+fi

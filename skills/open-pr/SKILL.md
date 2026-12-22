@@ -7,7 +7,7 @@ description: Use to open a pull request for a feat or fix branch — dev-flow st
 
 ## Output style
 
-Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md), resolving the link from this skill file’s host-provided base directory (two levels up to the plugin root), not the working directory. Pass its actual contents to every subagent you dispatch, including isolated reviewers. User requirements and specific output contracts take precedence.
+Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
 Step 9 of dev-flow. The branch's work is tested (step 6), reviewed (step 7), and has passed Step 8's documentation-consistency checkpoint — this skill opens or updates its reviewable PR. It never merges.
 
