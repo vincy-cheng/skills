@@ -27,5 +27,8 @@ these defaults. Preserve required formats, evidence, and detail.
 The plugin root is the directory containing `references/` and `skills/`.
 Resolve this path from that root, not from the target repository root. Load
 these rules before writing a response or human-readable file. Pass the actual
-contents of this reference to every dispatched subagent, including isolated
-reviewers, explorers, red-teams, plan reviewers, implementers, and testers.
+contents of this reference to each new isolated subagent, including isolated
+reviewers, explorers, red-teams, plan reviewers, implementers, testers, and CLI
+drivers. Reuse an already delivered copy only when delivery, context, and version
+are still certain; if any changed, was lost, or is unclear, reload and pass it
+again.

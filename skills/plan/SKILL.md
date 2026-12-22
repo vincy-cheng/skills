@@ -7,7 +7,7 @@ description: Use when turning an approved spec or settled requirements into an i
 
 ## Output style
 
-Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md), resolving the link from this skill file’s host-provided base directory (two levels up to the plugin root), not the working directory. Pass its actual contents to every subagent you dispatch, including isolated reviewers. User requirements and specific output contracts take precedence.
+Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
 Turn an approved design into a complete implementation plan — bite-sized tasks a fresh implementer could execute one by one with TDD.
 
@@ -94,7 +94,7 @@ For independent review, resolve the `plan_review` group using **Per-step reviewe
 **Dispatch.** Fresh subagent, read-only critique. Resolve the host before choosing a model. Semantics live in `references/model-routing.md` — the single source.
 
 - **Codex:** resolve `plan_review` first; when absent, use `codex_reviewer_model` per **Codex reviewer model** in that reference. Validate each native model before dispatch; an absent legacy model uses the session default. Invalid or unavailable routes → BLOCKED without fallback. Standalone mode reads the target repo's config without a lane ask.
-- **Claude Code:** resolve `plan_review` first; when absent, preserve config `roles.reviewer` (`session` when unset) and the existing standalone ask. A configured external reviewer follows [Custom CLI dispatch](../../references/model-routing.md#custom-cli-dispatch) with read-only permissions and the same independent review report. Invalid or unavailable routes → BLOCKED stop-and-ask, never a silent downgrade.
+- **Claude Code:** resolve `plan_review` first; when absent, preserve config `roles.reviewer` (`session` when unset) and the existing standalone ask. A configured external reviewer follows [Custom CLI dispatch](../../references/custom-cli-adapters.md#custom-cli-dispatch) with read-only permissions and the same independent review report. Invalid or unavailable routes → BLOCKED stop-and-ask, never a silent downgrade.
 
 **Checklist — judgment only.** Each reviewer reports separate coverage/order and adversarial outcomes against the same spec and plan. Coverage checks whether the task list covers the spec, whether order and dependencies are sound, and whether work is missing or out of scope. Adversarial quality checks failure modes, unnecessary complexity, simpler alternatives, domain constraints, and whether the plan solves the right problem. The reviewer does **not** re-run the contract-shaped checks above — `## Self-review` owns Risk-line, Flow-chart, and verbatim-copyable presence.
 

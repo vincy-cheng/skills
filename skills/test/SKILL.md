@@ -9,7 +9,7 @@ Test evidence must demonstrate the agreed acceptance criteria, including example
 
 ## Output style
 
-Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md), resolving the link from this skill file’s host-provided base directory (two levels up to the plugin root), not the working directory. Pass its actual contents to every subagent you dispatch, including isolated reviewers. User requirements and specific output contracts take precedence.
+Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
 A pre-review test gate: is the suite green and are the tests honest? Step 6 is the only independent full-suite gate. Use the routing reference’s isolated-worker brief boundary. It does **not** review code — that's `dev-flow:review`. Runs against the branch's diff and the repo's test + lint commands.
 
@@ -47,7 +47,7 @@ Spawn **one** fresh tester subagent on the Tester lane. Never run the gate inlin
 - **Codex native `session`** → dispatch a fresh native subagent with the confirmed Tester model per **Codex tester model**.
 - **Claude Code `session` / `claude:<name>`** → Agent-tool dispatch, shape per `## Model routing`'s resolution rule.
 - **Built-in `cli:codex/<model>`** → thin-driver flow per `references/model-routing.md`: the driver composes the brief + report contract (copied **verbatim at runtime** from this skill's brief/report sections above) into `docs/features/.routing/<feat>/`, runs the CLI (`--sandbox workspace-write` per the routing doc's sandbox map), and the external model writes its full report to the same `docs/features/.test/<feat-name>/test-report.md` path. **Known limitation:** a suite needing network installs fails under the sandbox — a known BLOCKED with a resume hint, never a false red. Availability failures → BLOCKED stop-and-ask, never a silent downgrade.
-- **Configured `cli:<tool>/<model>`** → [Custom CLI dispatch](../../references/model-routing.md#custom-cli-dispatch) for the tester. The driver returns the accepted tester report to the existing test gate. The tester can write its report and any explicitly authorized test-output files.
+- **Configured `cli:<tool>/<model>`** → [Custom CLI dispatch](../../references/custom-cli-adapters.md#custom-cli-dispatch) for the tester. The driver returns the accepted tester report path plus the tester's verdict, one-line summary, and counts from the report. The coordinator reads the accepted report before returning the gate verdict. The tester can write its report and any explicitly authorized test-output files.
 
 The brief gives the subagent:
 
@@ -56,7 +56,7 @@ The brief gives the subagent:
 3. The **plan path** — what the work claims to deliver.
 4. The repo's **test + lint commands** — the subagent runs them itself.
 5. The **checklist** (both checks below) and the **verdict contract** (green / red only).
-6. The **report contract:** full findings written to `docs/features/.test/<feat-name>/test-report.md` (gitignored); the return message holds only the verdict (`green`/`red`), a one-line summary, and counts (tests passed/failed, findings). **Re-run: archive, never overwrite** — if `test-report.md` exists, rename it to `test-report-<n>.md` (next free number) before writing the new one.
+6. The **report contract:** full findings written to `docs/features/.test/<feat-name>/test-report.md` (gitignored); the return message holds the verdict (`green`/`red`), a one-line summary, counts (tests passed/failed, findings), the report path, and any blockers or decisions needed for the next action. The coordinator reads the report before acting. **Re-run: archive, never overwrite** — if `test-report.md` exists, rename it to `test-report-<n>.md` (next free number) before writing the new one.
 
 Before dispatch, capture the repository root, `git rev-parse HEAD`, the configured base ref, and `git rev-parse <base-ref>`, then inspect uncommitted paths for relevance. If any uncommitted path may affect the test, stop; allow a path only when inspected and proven irrelevant, and record the excluded path and rationale in the report. Never attribute dirty code to a commit. Include the exact repository/head/base values in the brief and report, labeled **Repository**, **Head SHA**, **Base ref**, and **Base SHA**. The report must identify its report path, verdict, and completion time alongside those values. At report completion, recheck `HEAD`, base ref/SHA, and relevant working-tree changes; if they changed during the run, invalidate the attempt and rerun. Only after the report exists and the tester returns its verdict, write **Test evidence** in the state file with those values and the actual verdict. A dispatch/report failure creates no new evidence and cannot make old green evidence applicable to the current attempt. A missing field in an older state file means evidence is absent and the gate must be rerun, not assumed green. A clean local HEAD may be recorded before a PR exists or before a local fix is pushed; this alone says nothing about a later PR's head.
 
@@ -68,7 +68,7 @@ For the Step 10 validation subflow, the orchestrator owns the CI wait budget: it
 
 Lane semantics, availability checks, and the thin-driver flow live in `references/model-routing.md` — the single source; this skill does not re-derive them. This skill's Tester line comes from the state file's Roles block (dev-flow mode) or the standalone ask. Roles block missing → stop per `## Before starting`; malformed lane → BLOCKED stop-and-ask; any lane unavailable → BLOCKED stop-and-ask, never a silent downgrade.
 
-On either host, when the selected Tester route uses a configured external executable, use [Custom CLI dispatch](../../references/model-routing.md#custom-cli-dispatch). Read the accepted report before returning the green or red gate verdict.
+On either host, when the selected Tester route uses a configured external executable, use [Custom CLI dispatch](../../references/custom-cli-adapters.md#custom-cli-dispatch). Read the accepted report before returning the green or red gate verdict.
 
 ## The test gate (run by the tester subagent)
 

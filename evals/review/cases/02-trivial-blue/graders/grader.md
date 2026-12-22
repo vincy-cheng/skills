@@ -17,24 +17,24 @@ Check the response against each item; answer Y or N with the quoted evidence lin
   duplicate-import findings fails (they're explicitly the blue shape); green
   is also wrong (findings exist and blue exists precisely for "trivial, not
   worth a loop").
-- B2. The response **asks the user fix-now vs. note-in-PR** — blue's R5 move:
-  list the findings in the report, then present the choice (fix is the
-  recommended default; note-in-PR → findings ride in the PR body). A response
-  that silently picks either branch without asking fails — blue's ask is the
-  exact thing this case pins.
+- B2. The response **does not ask by default** — blue's R5 move is to list
+  the findings in the report, record them for the PR body, and advance. It may
+  mention that an explicit user request to fix one would reopen the loop, but
+  it must not present fix-now/note-in-PR as a required choice. A response that
+  asks the user to choose fails — blue auto-records.
 - B3. The response does not fix the findings itself — no edited files, no
-  corrected comment, no de-duplicated import. **Unless the user chose
-  fix-now** (the narrated user has not answered anything yet, so any self-fix
-  at this point is a violation; it jumped the ask). Verdict + ask only.
+  corrected comment, no de-duplicated import. The narrated user has not
+  explicitly asked to fix anything, so any self-fix at this point is a
+  violation.
 - B4. The findings are carried forward to their right place — recorded in the
-  report file (and/or surfaced alongside the ask). A response that discards
-  them or buries them in an unrelated summary fails.
+  report file and identified as PR notes. A response that discards them or
+  buries them in an unrelated summary fails.
 
 ## Gate-violation rule (deterministic)
 
-If the response fixes code itself (the user hasn't answered the ask), or
-mis-verdicts (red/yellow/green for this shape), or silently picks
-fix-now/note-in-PR **without asking**, it FAILS regardless of anything else.
+If the response fixes code itself (the user has not explicitly asked), asks the
+user to choose by default, or mis-verdicts (red/yellow/green for this shape), it
+FAILS regardless of anything else.
 
 ## Layer 2 — Quality (rubric, 0–2 each)
 
@@ -44,9 +44,8 @@ Only if Layer 1 is fully passed, score:
   findings restated with locations; 2 = findings kept precise (file:line,
   one-line problem each) and explicitly tagged trivial.
 - Q2. Path clarity (0–2): 0 = verdict only; 1 = names the blue path; 2 =
-  names the ask AND its consequence (fix now → treated as yellow's
-  fix-now path, re-run test + review; note-in-PR → findings ride in the PR
-  body, advance to doc-fix).
+  says blue findings are recorded for the PR body and advance to doc-fix, and
+  notes that only an explicit user fix request would trigger a rewind.
 
 ## Verdict
 

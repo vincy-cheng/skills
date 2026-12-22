@@ -25,3 +25,5 @@ Run `bash tests/check.sh` for the role-site and package checks. Record the repos
 Follow the [adapter guide](../../references/custom-cli-adapters.md) to configure a launcher and its exact model ID. In a disposable repo, select that custom route for the implementer and the tester. Choose per-task implementer context. Use a small task that produces a real test-first report. Keep the role reports, the enforced permission evidence, and the backend-reported model ID for both attempts. Start the check only when the launcher and its backend are approved for that repo.
 
 The local fixture proves the execution interface. Live backend acceptance requires its own evidence.
+
+Before the first custom identity check, load `references/custom-cli-adapters.md` from the selected route. Model routing chooses the route and built-in CLI behavior; the adapter reference owns the custom attempt, dispatch, review, and identity details.

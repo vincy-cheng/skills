@@ -417,9 +417,13 @@ PY
 )
 [ -z "$reviewer_docs_errs" ] && ok "reviewer config example and bootstrap preservation are documented" || bad "reviewer docs contract missing:$reviewer_docs_errs"
 
-# External role entry points share the custom dispatch contract without routing native reviewers through it.
+# Custom CLI details are lazy-loaded from the adapter reference only after a
+# configured external route is selected. The routing reference keeps the route
+# decision, built-in CLI flow, reviewer batch rules, and a stop-before-identity
+# pointer without duplicating the adapter attempt/review procedures.
 if custom_dispatch_errs=$(python3 -B - <<'PY'
 from pathlib import Path
+import re
 import sys
 sys.path.insert(0, "tests/lib")
 from sections import section
@@ -436,17 +440,48 @@ sites = (
 )
 for skill, heading in sites:
     body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading)
-    if "#custom-cli-dispatch" not in body:
-        print(f"{skill}:{heading}:missing-custom-dispatch-pointer")
+    if "../../references/custom-cli-adapters.md#custom-cli-dispatch" not in body:
+        print(f"{skill}:{heading}:missing-adapter-dispatch-pointer")
+    if "references/model-routing.md#custom-cli-dispatch" in body:
+        print(f"{skill}:{heading}:still-points-custom-dispatch-at-routing")
 
 routing = Path("references/model-routing.md").read_text()
-custom = section(routing, "Custom CLI dispatch")
+adapter = Path("references/custom-cli-adapters.md").read_text()
+if "custom-cli-adapters.md#custom-cli-dispatch" not in routing:
+    print("routing:no-lazy-adapter-pointer")
+if not any(term in routing for term in ("before the first identity", "before any identity", "before any permission", "identity or permission")):
+    print("routing:no-load-before-identity-rule")
+for fragment in ("authorize-stage", "bind-driver", "finalize --intent", "write_paths", "post_baseline"):
+    if fragment in routing:
+        print(f"routing:custom-detail-still-present:{fragment}")
+custom = section(adapter, "Custom CLI dispatch")
+if not custom:
+    print("adapter:no-custom-cli-dispatch-section")
 for fragment in ("Python 3", "macOS", "Claude Code", "native Codex", "one-shot",
                  "bind-driver", "release-driver", "finalize --intent", "checkpoint"):
     if fragment not in custom:
         print(f"custom-dispatch:missing:{fragment}")
+if not section(adapter, "Durable custom CLI attempt interface"):
+    print("adapter:no-durable-attempt-section")
+if "### Review a custom implementer result" not in adapter:
+    print("adapter:no-review-section")
+if not section(adapter, "Custom review batches"):
+    print("adapter:no-custom-review-batches-section")
 if "codex exec --model" not in section(routing, "Thin-driver flow"):
     print("built-in-dispatch:missing-original-command")
+
+local_config = section(adapter, "Local configuration")
+for fragment, label in (
+    ("python3 scripts/custom-cli-adapter.py resolve --config PATH --lane LANE", "adapter:missing-resolver-command"),
+    ("first slash", "adapter:missing-exact-model-splitting"),
+    ("no-custom-adapter", "adapter:missing-inactive-route-behavior"),
+    ("invalid active custom route", "adapter:missing-invalid-selection-behavior"),
+    ("private probe receipt", "adapter:missing-private-receipt"),
+):
+    if fragment not in local_config:
+        print(label)
+if not re.search(r"missing or unreadable.{0,120}stop.{0,120}selected route", routing, re.I | re.S):
+    print("routing:missing-adapter-stop-behavior")
 
 task_loop = section(Path("skills/execute-tasks/SKILL.md").read_text(), "Subagent dispatch")
 report_step = task_loop.partition("\n4. **Handle the report:**")[2].partition("\n5. **Review the task yourself**")[0]
@@ -456,9 +491,11 @@ if not any(all(fragment in line for fragment in ("For a custom adapter", "`needs
 if not any("For other subagent lanes" in line and "one diagnostic recovery" in line
            for line in report_step.splitlines()):
     print("custom-implementer:diagnostic-recovery-not-scoped-to-other-lanes")
+if "../../references/custom-cli-adapters.md#durable-custom-cli-attempt-interface" not in report_step:
+    print("custom-implementer:durable-attempt-pointer-not-at-adapter")
 review_step = task_loop.partition("\n5. **Review the task yourself**")[2].partition("\n6. **Commit**")[0]
-if "For a custom adapter" not in review_step or "#review-a-custom-implementer-result" not in review_step:
-    print("custom-implementer:missing-pre-commit-review-pointer")
+if "For a custom adapter" not in review_step or "../../references/custom-cli-adapters.md#review-a-custom-implementer-result" not in review_step:
+    print("custom-implementer:missing-adapter-pre-commit-review-pointer")
 if not any("For other subagent lanes" in line and "git diff <BASE>..HEAD" in line
            for line in review_step.splitlines()):
     print("custom-implementer:committed-range-not-scoped-to-other-lanes")
@@ -467,17 +504,23 @@ feature_execute = section(Path("skills/new-feature/SKILL.md").read_text(), "Step
 if "committing each task through the selected route" not in feature_execute:
     print("custom-implementer:orchestrator-ignores-commit-procedure")
 
-custom_review = custom.partition("\n### Review a custom implementer result\n")[2]
+custom_review = adapter.partition("### Review a custom implementer result\n")[2]
 for fragment in ("write_paths", "post_baseline", "index_entry", "git --no-pager --no-replace-objects cat-file blob",
                  "new files", "before writing the finalization intent"):
     if fragment not in custom_review:
         print(f"custom-implementer:missing-review-evidence:{fragment}")
+
+custom_batches = section(adapter, "Custom review batches")
+for fragment in ("identity_sha256", "claim --expected-identity", "identify --expected-identity", "changed identity", "whole incomplete round"):
+    if fragment not in custom_batches:
+        print(f"custom-review-batch:missing:{fragment}")
 PY
 ); then
-  [ -z "$custom_dispatch_errs" ] && ok "external CLI role sites use the shared custom dispatch contract" || bad "custom dispatch contract missing:$custom_dispatch_errs"
+  [ -z "$custom_dispatch_errs" ] && ok "custom CLI details lazy-load from the adapter reference and stop before identity checks" || bad "custom CLI split contract missing:$custom_dispatch_errs"
 else
-  bad "custom dispatch contract check could not run:$custom_dispatch_errs"
+  bad "custom CLI split contract check could not run:$custom_dispatch_errs"
 fi
+
 
 # Custom CLI adapter subprocess contracts.
 if python3 -B -m unittest discover -s tests -p test_custom_cli_adapter.py; then

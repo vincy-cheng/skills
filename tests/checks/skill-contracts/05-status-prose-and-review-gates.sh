@@ -137,8 +137,7 @@ plan = Path("skills/plan/SKILL.md").read_text()
 test = Path("skills/test/SKILL.md").read_text()
 review = Path("skills/review/SKILL.md").read_text()
 open_pr = Path("skills/open-pr/SKILL.md").read_text()
-step11 = re.search(r"^## Step 11\b(.*?)(?=^## Notes\b)", new_feature, re.M | re.S)
-closeout = step11.group(1) if step11 else ""
+closeout = Path("skills/new-feature/references/close-out.md").read_text()
 if not re.search(r"required user confirmation.{0,180}(?:missing|not obtained).{0,160}keep `merged`", closeout, re.I | re.S):
     print("closeout:missing-confirmation-can-still-mark-done")
 legacy_contract = brainstorm + plan
@@ -524,7 +523,7 @@ if not re.search(r"Step 7 sets it before invoking this skill", review_gate):
     print("review:orchestrator-delegation-not-explicit")
 if "Step 10" not in review_gate or "`pr-review`" not in review_gate or "Step 8" not in review_gate or "`doc-fix`" not in review_gate:
     print("review:step8-or-step10-exception-lost")
-step10 = section(orchestrator, "Step 10 — PR check and manual merge", "Step 11 — Close-out")
+step10 = Path("skills/new-feature/references/pr-readiness.md").read_text()
 if not re.search(r"ordinary step-7 `review` status gate", step10):
     print("review:step10-cross-reference-stale")
 PY

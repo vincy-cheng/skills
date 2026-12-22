@@ -25,6 +25,9 @@ for rel in (
 create = files.get("skills/create-github-issue/SKILL.md", "")
 open_pr = files.get("skills/open-pr/SKILL.md", "")
 new_feature = files.get("skills/new-feature/SKILL.md", "")
+pr_readiness = Path("skills/new-feature/references/pr-readiness.md").read_text() if Path("skills/new-feature/references/pr-readiness.md").is_file() else ""
+close_out = Path("skills/new-feature/references/close-out.md").read_text() if Path("skills/new-feature/references/close-out.md").is_file() else ""
+new_feature = "\n".join((new_feature, pr_readiness, close_out))
 
 create_checks = {
     "local-no-track-creation": r"git (?:switch --no-track -c|checkout --no-track -b)",

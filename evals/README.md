@@ -13,10 +13,10 @@ LLM graders (see any `cases/*/graders/grader.md` for the shape).
 | `new-feature` | `dev-flow:new-feature` | 8 | hard gate: entry status, refusal on mismatch, red-loop rewind, sub-skill no-handoff, combined Roles ask, git safeguards, publication/close-out recovery, draft PR review handoff |
 | `review` | `dev-flow:review` | 8 | R5 verdict contract + architecture boundaries, justified exceptions, simple designs, conditional applicability and evidence-based trade-offs |
 | `test` | `dev-flow:test` | 1 | unavailable cli lane → BLOCKED stop-and-ask, never a silent downgrade |
-| `model-routing` | Codex and Claude per-step reviewer routing | 13 | both-host step overrides and legacy fallback, strict validation, batch verdicts, isolated reports, resume/rework, and required adversarial-review evidence |
+| `model-routing` | Codex and Claude per-step reviewer routing | 14 | both-host step overrides and legacy fallback, strict validation, batch verdicts, isolated reports, resume/rework, required adversarial-review evidence, and lazy custom adapter dispatch |
 | `standardize-prose` | `standardize-prose` | 1 | guided cleanup: proposal-before-apply, violation detection, never-touch regions preserved (modals, code, Risk/checkbox lines) |
-| `output-style` | response and file output style | 4 | fast reading with complete detail across English, formal Traditional Chinese, standalone skills, and subagent reports |
-| `context-efficiency` | context reuse and dispatch boundaries | 3 | bounded loading and reload, isolated-brief completeness, and evidence-producer/version separation |
+| `output-style` | response and file output style | 4 | fast reading with complete detail across English, formal Traditional Chinese, standalone skills, and isolated worker/driver reports |
+| `context-efficiency` | context reuse and dispatch boundaries | 3 | bounded loading/reload, isolated-brief completeness, worker style reuse, and evidence-producer/version separation |
 | `risk-proportional-effort` | plan-review depth + Implementer context | 6 | small-plan self-check eligibility, ordinary independent review, focused scope/waiver, legacy/resume/repair, shared worker follow-up and drift, unsupported-host/lost-worker stops |
 | `risk-proportionate-workflow` | end-to-end workflow acceptance and recovery | 8 | build-time docs, bounded fixes, high-risk gates, scope growth, same-worker recovery/stop, legacy checkpoints, and UI evidence/confirmation |
 

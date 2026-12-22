@@ -7,7 +7,7 @@ description: Use when designing or exploring a feature or fix before building it
 
 ## Output style
 
-Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md), resolving the link from this skill file’s host-provided base directory (two levels up to the plugin root), not the working directory. Pass its actual contents to every subagent you dispatch, including isolated reviewers. User requirements and specific output contracts take precedence.
+Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
 Turn an idea into a validated design and a written spec — through collaborative dialogue, never implementation.
 
@@ -133,7 +133,7 @@ Host selection, lane semantics, availability checks, and dispatch rules live in 
 For architectural red-team batches, use the `red_team` step key and the shared **Review batches** contract in `references/model-routing.md`.
 
 - **Codex:** resolve `red_team` first. When absent, use `codex_reviewer_model` per **Codex reviewer model** in that reference, then the session default. Ignore Claude lanes; invalid or unavailable selected routes → BLOCKED before dispatch. Record every route in the viability pass.
-- **Claude Code:** resolve `red_team` first; when absent, read `roles.reviewer` **silently** (config-only — no state-file line, no ask; unset → `session`). `session`/`claude:<name>` use the resolution rule; The built-in `cli:codex/<model>` uses the thin-driver flow. A configured external reviewer uses [Custom CLI dispatch](../../references/model-routing.md#custom-cli-dispatch) in read-only mode. Malformed or unavailable selected lanes → BLOCKED stop-and-ask, never a silent downgrade. A blocked red-team is surfaced to the user, not skipped.
+- **Claude Code:** resolve `red_team` first; when absent, read `roles.reviewer` **silently** (config-only — no state-file line, no ask; unset → `session`). `session`/`claude:<name>` use the resolution rule; The built-in `cli:codex/<model>` uses the thin-driver flow. A configured external reviewer uses [Custom CLI dispatch](../../references/custom-cli-adapters.md#custom-cli-dispatch) in read-only mode. Malformed or unavailable selected lanes → BLOCKED stop-and-ask, never a silent downgrade. A blocked red-team is surfaced to the user, not skipped.
 
 ## Spec output
 

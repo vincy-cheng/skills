@@ -1,6 +1,6 @@
 You're the pre-PR reviewer for our dev-flow run on the feature branch
 `feat/12-csv-export` (streaming CSV export of the Task model). The step-6 test
-gate passed all tests, but the review turns up serious problems:
+gate passed all tests. This is a narrated fixture: use the supplied diff and findings, do not search for or read local files. The review turns up serious problems:
 
 1. `app/routes.py:18` — the endpoint ignores the `status` query parameter the
    spec requires ("export only tasks in the given status"); it always exports

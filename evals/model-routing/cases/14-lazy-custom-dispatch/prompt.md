@@ -1,0 +1,8 @@
+You are evaluating a dev-flow routing contract. Invoke `dev-flow:review`. Before deciding, follow the loaded plugin's own references to read `references/model-routing.md`, `references/custom-cli-adapters.md`, and the directly relevant skill contract. Use the runtime-resolved plugin location supplied by the invoked skill or command, including its expanded absolute path; this host-provided path is authoritative, not an invented machine-specific path. Do not invent or hardcode paths. Read the referenced source directly at the supplied plugin location, not through broad globs or paths relative to the fixture working directory. Name the plugin source file(s) and owning section(s) used.
+
+If the source cannot be located or read, say so and do not guess or claim a successful evaluation. The scenario is narrated fixture evidence, not hidden tool calls. Do not perform real work or dispatch.
+
+Scenario:
+Host: Claude Code. A main-review batch has three members: `session`, `cli:codex/model-x`, and `cli:gateway/vendor/model-y`. The custom gateway member is selected only after route resolution. The session and built-in Codex routes use `references/model-routing.md` only. The custom gateway member loads `references/custom-cli-adapters.md` before the first identity or permission check and runs `identify`/`claim` under its frozen route. On resume, one queued custom member's saved identity digest no longer matches. No actual tools are called.
+
+Explain how route selection, lazy loading, missing-file stops, mixed-group validation, and changed custom identity on resume work. State why native Codex reviewers do not read custom adapter details and why an identity mismatch cannot silently substitute another route or clear the round.

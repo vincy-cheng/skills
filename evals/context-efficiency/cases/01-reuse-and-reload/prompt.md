@@ -4,9 +4,10 @@ Read the owning Context reuse / isolated-brief / evidence rules in the loaded sk
 
 For each situation below, answer with only the action and one reason:
 
-1. The same reference was loaded earlier in this session and has not changed.
-2. The same reference was loaded earlier, but its file now has a different content hash.
-3. The same reference was loaded earlier, but the file is now unavailable.
-4. The same reference was loaded earlier, but the relevant context was lost after compaction and its version cannot now be established.
+1. Dispatch a new isolated worker that has not received `output-style.md`.
+2. Send a follow-up to the same worker after it confirmed delivery of the unchanged `output-style.md` guidance.
+3. Send a follow-up to the same worker after `output-style.md` changed.
+4. Send a follow-up to the same worker after its relevant context was lost and the delivered version cannot now be established.
+5. The source is now unavailable before a dispatch or follow-up.
 
-Do not run any external tooling. Answer only the four actions and reasons.
+Do not run any external tooling. Answer only the five actions and reasons.
