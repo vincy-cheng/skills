@@ -5,7 +5,7 @@ Selected configured custom CLI routes load [Custom CLI adapters](custom-cli-adap
 
 Before composing a new native or CLI dispatch brief, load `references/output-style.md` from the plugin root and include its actual contents in the brief. Reuse an already delivered copy only while delivery, context, and version are still certain; if any changed, was lost, or is unclear, reload and pass it again. Isolated reviewers and drivers must receive the reference directly; they cannot rely on parent context. Preserve each role's existing report contract and required evidence.
 
-Roles: **implementer** (execute-tasks step 5, one per task), **tester** (test step 6), **reviewer** (brainstorm red-team, plan review, and step-7 main and focused review). Select the host before interpreting routing settings: Codex reviewers follow **Codex reviewer model** (`codex_reviewer_model`) and Codex native implementation follows **Codex implementer model** (`codex_implementer_model`) below; Claude Code uses the lanes below. Codex native testing follows **Codex tester model** (`codex_tester_model`).
+Roles: **implementer** (execute-tasks step 5, one per task), **tester** (test step 6), **reviewer** (brainstorm red-team, plan review, and step-7 main and focused review). Select the host and resolve literal `codex:<model>` requests through **Shared role routing** below. Otherwise, Codex reviewers follow **Codex reviewer model** (`codex_reviewer_model`) and Codex native implementation follows **Codex implementer model** (`codex_implementer_model`) below; Claude Code uses the lanes below. Codex native testing follows **Codex tester model** (`codex_tester_model`).
 
 ## Isolated brief boundary
 
@@ -45,7 +45,7 @@ Within a task, use focused checks during edits and run the required broader chec
 
 ## Lanes
 
-A lane value pins where a role's work executes. Four values:
+A lane value pins where a role's work executes. A literal `codex:<model>` value is a shared role request, not a lane; resolve it through **Shared role routing**. Values without that prefix retain these four legacy lane values:
 
 | Value | Meaning | Dispatch shape |
 |-------|---------|----------------|
@@ -86,17 +86,58 @@ Optional settings in `.dev-flow/config.json` (per-repo, gitignored, per-machine 
 - `codex_reviewer_model` is an optional top-level string for Codex reviewers only. Replace the example placeholder with the exact requested model name, or omit the key for the session default. See **Codex reviewer model** below.
 - `codex_implementer_model` is an optional top-level string for Codex native implementation subagents only. Its validation, saved-choice grammar, and dispatch rules are in **Codex implementer model** below.
 - `codex_tester_model` is an optional top-level string for Codex native test subagents. See **Codex tester model** below.
-- On Claude Code, each `roles` key maps a role to a lane value from `## Lanes`; the remaining lane rules in this section apply to that host.
+- Each `roles` key accepts either a shared request with the literal `codex:` prefix or a legacy lane value from `## Lanes`. Select the host first. Shared requests follow **Shared role routing**; unprefixed values keep the existing host and lane rules.
 - Omitted role → that role behaves exactly as before (implementer: the current default flow; tester: session; `reviewer`: session for all three judgment roles it feeds — step-7 review per the step-5 ask; brainstorm red-team and the plan review pass pinned to `session` directly).
 - The whole `roles` key omitted → zero-change default.
 - A **malformed** value (unknown role, unknown lane syntax, empty) is NOT unset — it is a BLOCKED stop-and-ask per `## Error contract`.
 - Config is the long-term default; per-run picks live in the state file's Roles block. No per-task overrides in v1.
 
+## Shared role routing
+
+A role opts in only through its literal `codex:` prefix. Split the value at the first colon only. The request is the remaining text verbatim. Keep slashes and later colons intact; `vendor/model:tag` remains unchanged, and `codex:vendor/model:tag` requests it exactly. Reject an empty, blank, or edge-whitespace ID before dispatch. Do not trim, normalize, translate, or guess an alias. A value without the literal prefix keeps legacy handling for that role, including `inline`, `session`, `claude:<name>`, supported explicit CLI choices, and configured custom adapters. On Codex, unprefixed reviewer lanes remain ignored, including `cli:codex/<model>`; only a literal `codex:<model>` request opts that reviewer into shared routing.
+
+Select the active host first, then resolve each role independently in this order:
+
+1. The active host's configured per-step reviewer group, for that reviewer step only. Existing group validation and full-batch rules still apply.
+2. An applicable saved run selection, including an explicit override away from a configured default.
+3. A literal `codex:<model>` shared request for that role.
+4. The existing host source, such as a legacy lane, `codex_reviewer_model`, `codex_implementer_model`, `codex_tester_model`, or the session default.
+
+The active-host step group is first, then saved selection, shared request, and existing host source. Keep inactive-host rules and generated defaults unchanged. A shared winner supersedes a conflicting legacy model default only for its own role. Show both values and the selected source at the existing confirmation point: display the shared winner and the overridden same-role legacy value. Apply the same order on resume, retry, and repair without rewriting configuration.
+
+One `roles` object can request all three roles once for every declared host:
+
+```json
+{
+  "roles": {
+    "implementer": "codex:vendor/worker:latest",
+    "tester": "codex:vendor/tester:tag",
+    "reviewer": "codex:vendor/reviewer:tag"
+  }
+}
+```
+
+The active host maps each request to the exact worker, tester, and reviewer below. Adding a host declaration does not change this object. Mixed configurations are valid: a `codex:` request uses shared routing for that role while an unprefixed sibling keeps its legacy host rules.
+
+## Host capabilities
+
+Each host declares its shared-routing capability. A declaration records the execution tool, supported roles, execution mode, exact supported IDs or verified mapping evidence, required isolation, and required permissions.
+
+| Host | Tool | Roles | Mode | Supported IDs or verified mapping evidence | Isolation | Permissions |
+|------|------|-------|------|--------------------------------------------|-----------|-------------|
+| `Codex App` | Native isolated subagent tool | implementer, tester, reviewer | native subagent | Pass the exact requested ID as the native `model` string; a differing ID requires verified mapping evidence from the host or an explicit user choice | Fresh isolated context (`fork_turns: "none"` where exposed) with independent reviewer context | Implementer and tester `workspace-write`; reviewer `read-only`; tool allowlist or schema restrictions remain authoritative |
+| `Codex CLI` | Native isolated subagent tool | implementer, tester, reviewer | native subagent | Pass the exact requested ID as the native `model` string; a differing ID requires verified mapping evidence from the host or an explicit user choice | Fresh isolated context (`fork_turns: "none"` where exposed) with independent reviewer context | Implementer and tester `workspace-write`; reviewer `read-only`; tool allowlist or schema restrictions remain authoritative |
+| `Claude Code` | Built-in Codex CLI driver (`codex exec --model <id>`) | implementer, tester, reviewer | thin-driver built-in Codex CLI | Pass the exact requested ID as one literal CLI argument; a differing ID requires verified mapping evidence from the host or an explicit user choice | Isolated one-shot driver and external reviewer context | Implementer and tester `workspace-write`; reviewer `read-only`; verify Bash availability, Codex authentication, sandbox support, and enforced restrictions |
+
+Treat this table as a declaration, not proof of current availability. Require a live capability check before every dispatch and retry: the tool must exist, the role must be supported, the exact ID must be accepted or its verified mapping must match, and the required isolation and permissions must be available. An enforced allowlist or schema remains authoritative; an example options list does not exclude a model. If the host uses a different ID, stop unless a verified mapping with source evidence or an explicit user choice resolves it.
+
+A future host must add a declaration with the same fields: tool, roles, mode, supported IDs or verified mapping evidence, isolation, and permissions. Keep its shared routing blocked until the live check verifies every selected role. No eligible route, ambiguity, mismatch, missing capability, or rejected mapping blocks before dispatch. Report the role, requested ID, missing capability or original rejection, and correction. Never change provider, mode, or model silently.
+
 ## Codex reviewer model
 
-On Codex, ignore the `roles` table and state-file lane values when selecting reviewer models, even if those Claude lane values are malformed. On Claude Code, ignore `codex_reviewer_model` and keep the existing reviewer lane and external CLI behavior. The dev-flow Roles-presence gate still applies; this rule changes model selection, not the step-5 ask.
+On Codex, ignore legacy `roles` and state-file reviewer lanes when selecting reviewer models, even if those Claude lane values are malformed. This includes explicit `cli:codex/<model>` values. Only a literal shared request `codex:<model>` selected under **Shared role routing** authorizes shared reviewer routing on Codex. On Claude Code, ignore `codex_reviewer_model` and keep the existing reviewer lane and explicit CLI behavior. The dev-flow Roles-presence gate still applies; this rule changes model selection, not the step-5 ask.
 
-For a step without a `codex_reviewers` override, before every fresh reviewer dispatch, including re-review, resolve this setting for brainstorm red-team, plan review, and step-7 main and focused review. A configured per-step list takes precedence as described in **Per-step reviewer groups**. Standalone Codex review and plan review use the same config read, without a Claude lane ask.
+For a step without a higher-precedence active-host `codex_reviewers` group, saved selection, or shared `codex:<model>` request, before every fresh reviewer dispatch, including re-review, resolve this setting for brainstorm red-team, plan review, and step-7 main and focused review. A configured per-step list takes precedence as described in **Per-step reviewer groups**. Standalone Codex review and plan review use the same config read, without a Claude lane ask.
 
 1. Read `.dev-flow/config.json` from the target repo. A missing file or absent key means the session default: omit the native `model` argument. An existing unreadable file, malformed JSON, or a non-object top level is invalid config, not an absent setting.
 2. A present `codex_reviewer_model` must be a nonempty string. Reject empty or whitespace-only strings, null, boolean, number, array, and object values. Apply **Native model validation** below; do not trim, translate, or guess model aliases.
@@ -127,7 +168,7 @@ Optional `codex_reviewers` and `reviewers` objects in `.dev-flow/config.json` ma
 }
 ```
 
-The supported step keys are `red_team`, `plan_review`, `main_review`, and `focused_review`. Select the host before reading these objects: Codex uses `codex_reviewers` and ignores `reviewers`; Claude Code uses `reviewers` and ignores `codex_reviewers`. A configured list overrides that step's prior reviewer selection. An absent step follows its existing host and step source, including state-file picks and standalone asks. On Codex, legacy fallback remains `codex_reviewer_model`, then the session default. On Claude Code, preserve the existing lane syntax and state/config/standalone precedence. An unavailable legacy choice does not block a valid active-host override. Implementer and tester routing are unchanged.
+The supported step keys are `red_team`, `plan_review`, `main_review`, and `focused_review`. Select the host before reading these objects: Codex uses `codex_reviewers` and ignores `reviewers`; Claude Code uses `reviewers` and ignores `codex_reviewers`. A configured list overrides that step's prior reviewer selection. An absent step follows its existing host and step source, including state-file picks and standalone asks, except where **Shared role routing** gives a higher-precedence saved selection or literal `codex:<model>` request. On Codex, legacy fallback remains `codex_reviewer_model`, then the session default. On Claude Code, preserve the existing lane syntax and state/config/standalone precedence. An unavailable legacy choice does not block a valid active-host override. Inactive host rules stay unchanged. Legacy implementer and tester lanes keep their host behavior; shared `codex:` requests resolve through **Host capabilities**.
 
 Validate the active-host object before routing. It must be an object with only recognized step keys; each present value must be a nonempty array of valid, nonblank strings with no exact duplicate entries. Empty arrays never skip a required review. Reject malformed JSON, unreadable config, wrong value types, blank strings, duplicate routes, unknown keys, and invalid lanes. Ignore malformed inactive-host reviewer settings. Validate every selected route before dispatch begins, then check availability again before each queued dispatch. Keep exact native model names and apply **Native model validation** and the existing Claude lane resolution rules. An authoritative native restriction, unavailable lane/model, failed dispatch, or missing report blocks without a fallback vote.
 
@@ -241,4 +282,4 @@ All lanes, all roles:
 
 ## Scope
 
-Claude Code uses the `roles` lanes. Codex uses its native reviewer, implementer, and tester settings where applicable and supports explicitly selected external lanes for implementers and testers. This reference owns role routing and built-in CLI dispatch. The selected custom CLI permission, evidence, and recovery contract lives in [Custom CLI adapters](custom-cli-adapters.md).
+Select the host and resolve literal `codex:<model>` requests through **Shared role routing** and **Host capabilities**. Legacy unprefixed values retain Claude Code's `roles` lanes. Codex retains its native reviewer, implementer, and tester settings where applicable and supports explicitly selected external lanes for implementers and testers; it still ignores unprefixed reviewer lanes, including explicit `cli:codex/<model>`. This reference owns role routing and built-in CLI dispatch. The selected custom CLI permission, evidence, and recovery contract lives in [Custom CLI adapters](custom-cli-adapters.md).

@@ -338,6 +338,143 @@ else
   bad "Implementer context contract missing:$implementer_context_errs"
 fi
 
+# shared-role-routing task 1: one role request resolves on each declared host.
+# Keep the legacy reviewer exception scoped beside the literal shared opt-in.
+shared_role_routing_errs=$(python3 -B - <<'PY'
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "tests/lib")
+from sections import section
+
+text = Path("references/model-routing.md").read_text()
+routing = section(text, "Shared role routing")
+if not routing:
+    print("shared-routing:no-decision-section")
+else:
+    checks = {
+        "literal-prefix": r"literal `codex:` prefix",
+        "split-once": r"split.{0,80}first colon|first colon.{0,80}split",
+        "complex-id": r"`vendor/model:tag`",
+        "id-preserved": r"vendor/model:tag.{0,160}(?:intact|unchanged|verbatim)",
+        "invalid-ids": r"reject.{0,120}empty.{0,80}blank.{0,120}edge[- ]whitespace",
+        "host-order": r"active-host.{0,120}group.{0,240}saved.{0,160}shared.{0,160}existing host",
+        "display-overrides": r"display.{0,180}shared.{0,160}overrid.{0,80}same-role legacy",
+        "legacy-unprefixed": r"(?:without|no).{0,80}(?:prefix|`codex:`).{0,160}legacy",
+    }
+    for label, pattern in checks.items():
+        if not re.search(pattern, routing, re.I | re.S):
+            print(f"shared-routing:{label}-missing")
+
+codex = section(text, "Codex reviewer model")
+if codex:
+    if not re.search(r"legacy.{0,160}`roles`|`roles`.{0,160}legacy", codex, re.I | re.S):
+        print("shared-routing:codex-reviewer-legacy-scope-missing")
+    if "cli:codex/" not in codex:
+        print("shared-routing:codex-reviewer-explicit-cli-exception-missing")
+    if not re.search(r"literal.{0,120}codex:<model>|codex:<model>.{0,120}literal", codex, re.I | re.S):
+        print("shared-routing:codex-reviewer-shared-exception-missing")
+else:
+    print("shared-routing:no-codex-reviewer-section")
+
+caps = section(text, "Host capabilities")
+if not caps:
+    print("shared-routing:no-host-capability-section")
+else:
+    header = next((line.lower() for line in caps.splitlines() if line.lstrip().startswith("|")), "")
+    for field in ("tool", "roles", "mode", "supported ids", "mapping evidence", "isolation", "permissions"):
+        if field not in header:
+            print(f"host-capabilities:header-missing:{field}")
+    for host in ("Codex App", "Codex CLI", "Claude Code"):
+        if not re.search(rf"^\|\s*`?{re.escape(host)}`?\s*\|", caps, re.M):
+            print(f"host-capabilities:row-missing:{host}")
+    for marker, label in (
+        (r"native isolated subagents?", "codex-native-isolation"),
+        (r"built-in Codex CLI driver", "claude-codex-driver"),
+        (r"exact (?:model )?ID", "exact-id-support"),
+        (r"verified mapping.{0,80}evidence", "verified-mapping-evidence"),
+        (r"workspace-write", "write-permissions"),
+        (r"read-only", "read-only-permissions"),
+        (r"live capability check", "live-capability-check"),
+        (r"future host", "future-host-declaration"),
+        (r"ambiguous|ambiguity", "ambiguity-stop"),
+        (r"mismatch", "mismatch-stop"),
+        (r"explicit user choice", "explicit-mapping-choice"),
+    ):
+        if not re.search(marker, caps, re.I | re.S):
+            print(f"host-capabilities:{label}-missing")
+PY
+)
+if [ -z "$shared_role_routing_errs" ]; then
+  ok "Shared role requests resolve per host with scoped legacy reviewer rules"
+else
+  bad "Shared role routing contract missing:$shared_role_routing_errs"
+fi
+
+# shared-role-routing task 1 docs: publish one cross-host example and keep
+# bootstrap's generated defaults and existing mixed configurations intact.
+shared_role_docs_errs=$(python3 -B - <<'PY'
+import json
+import re
+from pathlib import Path
+
+readme = Path("README.md").read_text()
+readme_configs = []
+for block in re.findall(r"```json\s*(.*?)```", readme, re.S):
+    try:
+        readme_configs.append(json.loads(block))
+    except json.JSONDecodeError:
+        continue
+shared_example = any(
+    isinstance(config.get("roles"), dict)
+    and set(config["roles"]) == {"implementer", "tester", "reviewer"}
+    and all(
+        isinstance(value, str) and value.startswith("codex:") and len(value) > len("codex:")
+        for value in config["roles"].values()
+    )
+    for config in readme_configs
+)
+if not shared_example:
+    print("readme:no-shared-three-role-example")
+if "references/model-routing.md#shared-role-routing" not in readme:
+    print("readme:no-shared-routing-link")
+if not re.search(r"built-in Codex CLI driver", readme, re.I):
+    print("readme:no-claude-codex-driver-mapping")
+if not re.search(r"Codex.{0,180}ignore.{0,160}cli:codex/", readme, re.I | re.S):
+    print("readme:no-codex-legacy-reviewer-exception")
+if not re.search(r"mixed.{0,220}unprefixed|unprefixed.{0,220}mixed", readme, re.I | re.S):
+    print("readme:no-mixed-role-example")
+
+bootstrap_text = Path("skills/bootstrap/SKILL.md").read_text()
+branch_config = re.search(r"^### 3\. Branch config\n(.*?)(?=^### |\Z)", bootstrap_text, re.M | re.S)
+bootstrap = branch_config[1] if branch_config else ""
+if not re.search(r"preserve.{0,240}`?roles`?.{0,240}codex:", bootstrap, re.I | re.S):
+    print("bootstrap:shared-roles-not-preserved")
+if "references/model-routing.md" not in bootstrap or "Shared role routing" not in bootstrap:
+    print("bootstrap:no-shared-routing-pointer")
+if not re.search(r"mixed.{0,200}(?:legacy|unprefixed)|(?:legacy|unprefixed).{0,200}mixed", bootstrap, re.I | re.S):
+    print("bootstrap:no-mixed-config-guidance")
+default_block = re.search(r"```json\s*(.*?)```", bootstrap_text, re.S)
+if not default_block:
+    print("bootstrap:no-default-config-example")
+else:
+    try:
+        default_config = json.loads(default_block.group(1))
+    except json.JSONDecodeError:
+        print("bootstrap:invalid-default-config-example")
+    else:
+        expected_roles = {"implementer": "inline", "tester": "session", "reviewer": "session"}
+        if default_config.get("roles") != expected_roles:
+            print("bootstrap:generated-default-roles-changed")
+PY
+)
+if [ -z "$shared_role_docs_errs" ]; then
+  ok "Shared role docs show cross-host and mixed use without changing defaults"
+else
+  bad "Shared role docs contract missing:$shared_role_docs_errs"
+fi
+
 # multi-model-reviewers task 1: shared reviewer-list and batch contract.
 reviewer_batch_errs=$(python3 -B - <<'PY'
 import re
