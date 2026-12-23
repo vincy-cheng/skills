@@ -13,7 +13,7 @@ LLM graders (see any `cases/*/graders/grader.md` for the shape).
 | `new-feature` | `dev-flow:new-feature` | 8 | hard gate: entry status, refusal on mismatch, red-loop rewind, sub-skill no-handoff, combined Roles ask, git safeguards, publication/close-out recovery, draft PR review handoff |
 | `review` | `dev-flow:review` | 8 | R5 verdict contract + architecture boundaries, justified exceptions, simple designs, conditional applicability and evidence-based trade-offs |
 | `test` | `dev-flow:test` | 1 | unavailable cli lane → BLOCKED stop-and-ask, never a silent downgrade |
-| `model-routing` | Codex and Claude per-step reviewer routing | 14 | both-host step overrides and legacy fallback, strict validation, batch verdicts, isolated reports, resume/rework, required adversarial-review evidence, and lazy custom adapter dispatch |
+| `model-routing` | cross-host shared role routing, Codex and Claude per-step reviewers | 18 | shared role resolution and literal CLI arguments, mixed defaults and saved records, live host capability gates, reviewer defaults and focused fallback, batch retries, isolated reports, resume/rework, required adversarial-review evidence, and lazy custom adapter dispatch |
 | `standardize-prose` | `standardize-prose` | 1 | guided cleanup: proposal-before-apply, violation detection, never-touch regions preserved (modals, code, Risk/checkbox lines) |
 | `output-style` | response and file output style | 4 | fast reading with complete detail across English, formal Traditional Chinese, standalone skills, and isolated worker/driver reports |
 | `context-efficiency` | context reuse and dispatch boundaries | 3 | bounded loading/reload, isolated-brief completeness, worker style reuse, and evidence-producer/version separation |
@@ -28,6 +28,7 @@ the plugin root:
 ```bash
 claude plugin eval /path/to/plugin --eval-dir evals/new-feature
 claude plugin eval /path/to/plugin --eval-dir evals/review
+claude plugin eval /path/to/plugin --eval-dir evals/model-routing
 claude plugin eval /path/to/plugin --eval-dir evals/risk-proportionate-workflow
 ```
 

@@ -402,3 +402,150 @@ elif [ -z "$risk_workflow_errs" ]; then
 else
   bad "risk-proportionate workflow case contract missing:$risk_workflow_errs"
 fi
+
+# Shared-role routing eval cases (issue #140) must remain complete, narrated,
+# and source-loaded. Case 15 also pins one literal complex CLI model argument.
+shared_routing_errs=$(python3 -B - <<'PY'
+from pathlib import Path
+import re
+
+suite = Path("evals/model-routing")
+expected = {
+    "15-shared-hosts": "new-feature",
+    "16-mixed-resume": "execute-tasks",
+    "17-host-capabilities": "execute-tasks",
+    "18-review-retry": "review",
+}
+case_markers = {
+    "15-shared-hosts": (
+        "Codex App", "Codex CLI", "Claude Code", "vendor/model $HOME:tag",
+        "custom-cli-adapters.md", "malformed", "inline", "cli:codex/",
+        "cli:gateway/",
+    ),
+    "16-mixed-resume": (
+        "Saved role record list", "Saved role records", "inline", "unlisted",
+        "legacy",
+    ),
+    "17-host-capabilities": (
+        "capability", "mapping", "workspace-write", "read-only", "incompatible",
+    ),
+    "18-review-retry": (
+        "reviewer-a", "reviewer-b", "focused_review", "main_review", "retry",
+        "batch",
+    ),
+}
+cases = suite / "cases"
+for name in sorted(expected):
+    case = cases / name
+    if not case.is_dir():
+        print(f"missing-case:{name}")
+        continue
+    for relative in ("case.yaml", "prompt.md", "graders/grader.md"):
+        if not (case / relative).is_file():
+            print(f"{name}:missing:{relative}")
+    config = case / "case.yaml"
+    prompt = case / "prompt.md"
+    grader = case / "graders/grader.md"
+    config_text = config.read_text() if config.is_file() else ""
+    ptext = prompt.read_text() if prompt.is_file() else ""
+    gtext = grader.read_text() if grader.is_file() else ""
+    if config.is_file():
+        for tool in ("Read", "Skill"):
+            if not re.search(rf"^    - {tool}$", config_text, re.M):
+                print(f"{name}:missing-source-tool:{tool}")
+    if prompt.is_file():
+        if not ptext.strip():
+            print(f"{name}:empty:prompt.md")
+        else:
+            if not re.search(rf"Invoke `dev-flow:{expected[name]}`", ptext):
+                print(f"{name}:missing-source-load:dev-flow:{expected[name]}")
+            if "references/model-routing.md" not in ptext:
+                print(f"{name}:missing-routing-reference")
+            if "narrated" not in ptext.lower():
+                print(f"{name}:missing-narrated-fixture-boundary")
+    if grader.is_file():
+        if not gtext.strip():
+            print(f"{name}:empty:graders/grader.md")
+        else:
+            parts = gtext.split("---", 2)
+            if len(parts) < 3 or not re.search(r"^type: llm$", parts[1], re.M):
+                print(f"{name}:grader-not-discoverable-llm")
+            if "actual or claimed dispatch" not in gtext:
+                print(f"{name}:grader-misses-unauthorized-dispatch")
+    combined = ptext + "\n" + gtext
+    for marker in case_markers[name]:
+        if marker not in combined:
+            print(f"{name}:missing-contract-marker:{marker}")
+    if name == "15-shared-hosts":
+        literal = "vendor/model $HOME:tag"
+        if prompt.is_file() and literal not in ptext:
+            print("15-shared-hosts:missing-complex-literal-id")
+        if grader.is_file() and (literal not in gtext or "one literal CLI argument" not in gtext or "shell expansion" not in gtext):
+            print("15-shared-hosts:grader-misses-literal-cli-argument")
+PY
+)
+shared_routing_exit=$?
+if [ "$shared_routing_exit" -ne 0 ]; then
+  bad "shared-role routing case contract crashed:$shared_routing_errs"
+elif [ -z "$shared_routing_errs" ]; then
+  ok "shared-role routing has four complete narrated source-loaded cases"
+else
+  bad "shared-role routing case contract missing:$shared_routing_errs"
+fi
+
+# The hard gate keeps all 11 transition rows and mirrored status writes intact.
+gate_table_errs=$(python3 -B - <<'PY'
+from pathlib import Path
+import re
+
+workflow = Path("skills/new-feature/SKILL.md").read_text()
+match = re.search(r"^\| Step \| Requires incoming \| Sets \|\n\|[-|]+\|\n((?:^\|.*\|\n)+)", workflow, re.M)
+if not match:
+    print("new-feature:missing-gate-table")
+else:
+    rows = []
+    for line in match.group(1).strip().splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        rows.append(cells)
+    expected = [
+        ("1 brainstorm", "_(fresh / no state file)_", "`brainstorm`"),
+        ("2 spec", "`brainstorm`", "`spec`"),
+        ("3 plan", "`spec`", "`planning`"),
+        ("4 issue", "`planning`", "`issue`"),
+        ("5 execute", "`issue`", "`execute`"),
+        ("6 test", "`execute`", "`test`"),
+        ("7 review", "`test`", "`review`"),
+        ("8 doc-fix", "`review`", "`doc-fix`"),
+        ("9 PR", "`doc-fix`", "`pr-review`"),
+    ]
+    if len(rows) != 11:
+        print(f"new-feature:gate-table-row-count:{len(rows)}")
+    for index, (step, incoming, sets) in enumerate(expected):
+        if index >= len(rows) or rows[index][:3] != [step, incoming, sets]:
+            print(f"new-feature:gate-row-mismatch:{step}")
+    if len(rows) >= 10:
+        row10 = " ".join(rows[9])
+        if not ("10 PR check / merge" in row10 and "`pr-review`" in row10 and "`merged`" in row10 and "remote merge confirmation" in row10):
+            print("new-feature:gate-row-mismatch:10")
+    if len(rows) >= 11:
+        row11 = " ".join(rows[10])
+        if not ("11 close-out" in row11 and "`merged`" in row11 and "`done`" in row11 and "close-out completion" in row11):
+            print("new-feature:gate-row-mismatch:11")
+for marker, label in (
+    ("| Feat-name | Kind | Status | Issue | Updated | Branch |", "index-row-columns"),
+    ("three writes", "three-writes-protocol"),
+    ("**Status since:**", "status-since-field"),
+    ("manual merge", "manual-merge-boundary"),
+):
+    if marker not in workflow:
+        print(f"new-feature:missing-{label}")
+PY
+)
+gate_table_exit=$?
+if [ "$gate_table_exit" -ne 0 ]; then
+  bad "hard-gate mirror contract crashed:$gate_table_errs"
+elif [ -z "$gate_table_errs" ]; then
+  ok "hard gate maps all 11 transitions with status-since and index mirrors"
+else
+  bad "hard-gate mirror contract missing:$gate_table_errs"
+fi

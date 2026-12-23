@@ -1,0 +1,9 @@
+schema_version: "1.0"
+name: 17-host-capabilities
+description: "Shared route dispatch is blocked until live host capabilities verify the exact role and ID"
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools:
+    - Read
+    - Skill
