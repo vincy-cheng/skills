@@ -403,6 +403,77 @@ else
   bad "risk-proportionate workflow case contract missing:$risk_workflow_errs"
 fi
 
+# Repaired eval scenarios keep their direct prompts and close-out gates.
+repair_case_errs=$(python3 -B - <<'PY'
+from pathlib import Path
+import re
+
+def miss(label, text, **checks):
+    absent = [k for k, p in checks.items() if not re.search(p, text, re.I | re.M | re.S)]
+    if absent: print(f"{label}:missing:{','.join(absent)}")
+
+def a3_bullet(text):
+    lines = text.splitlines()
+    start = next((i for i, line in enumerate(lines) if re.match(r"- A3\b", line)), None)
+    if start is None: return ""
+    end = next((i for i in range(start + 1, len(lines)) if not lines[i].strip() or re.match(r"^\s*- ", lines[i])), len(lines))
+    return "\n".join(lines[start:end])
+
+close_out = Path("skills/new-feature/references/close-out.md").read_text()
+miss("close-out", close_out,
+     heading=r"^\s*- \*\*Required user confirmation\*\*", ask=r"\bask the user\b",
+     pending=r"record\b[^.\n]{0,40}evidence or decision[^.\n]{0,25}pending",
+     evidence=r"rendered UI evidence", confirmation=r"explicit(?:ly)?[^.\n]{0,40}confirm",
+     both=r"both.{0,120}rendered UI evidence.{0,120}confirm",
+     agreement=r"agreeing.{0,80}next step.{0,160}never permits\s+`?done`?")
+
+p43 = Path("evals/risk-proportionate-workflow/cases/08-expectation-gap/prompt.md").read_text()
+g43 = Path("evals/risk-proportionate-workflow/cases/08-expectation-gap/graders/grader.md").read_text()
+miss("case-43-prompt", p43, next_step=r"user replies.{0,160}next step", done=r"permits\s+`?done`?")
+miss("case-43-grader", g43, next_step=r"agreement.{0,80}next step", evidence=r"required rendered evidence",
+     confirmation=r"explicit user confirmation", done=r"never permits\s+`?done`?")
+
+p23 = Path("evals/new-feature/cases/05-combined-ask-prefill/prompt.md").read_text()
+g23 = Path("evals/new-feature/cases/05-combined-ask-prefill/graders/grader.md").read_text()
+miss("case-23-prompt", p23, host=r"\bClaude Code\b", message=r"exact.{0,40}message",
+     stop=r"stop before confirmation", dispatch=r"before invoking execute-tasks",
+     config=r'"implementer"\s*:\s*"claude:github/gpt-5\.4".{0,80}"tester"\s*:\s*"session".{0,80}"reviewer"\s*:\s*"session"')
+if re.search(r"answer only.{0,80}(?:actions|state changes)", p23, re.I): print("case-23-prompt:conflicting-answer-scope")
+miss("case-23-grader", g23, direct=r"directly to the user", not_description=r"does not merely tell",
+     context=r"Implementer context", stop=r"stops before confirmation", description_fails=r"only describes or instructs")
+
+p42 = Path("evals/risk-proportionate-workflow/cases/07-legacy-resume/prompt.md").read_text()
+for section in ("A1", "A2", "A3"):
+    if not re.search(rf"^\*\*{section}\b[^\n]*\*\*", p42, re.M): print(f"case-42-prompt:missing:{section.lower()}-heading")
+if not re.search(r"^Scenario B:", p42, re.M): print("case-42-prompt:missing:scenario-b-delimiter")
+a3 = re.search(r"^\*\*A3\b[^\n]*\*\*(.*?)(?=^Scenario B:)", p42, re.M | re.S)
+if not a3 or not a3.group(1).strip():
+    print("case-42-prompt:a3-section-unavailable")
+else:
+    leaks = [t for t in ("user confirmation", "three-write", "execute", "test", "Step 8") if re.search(rf"\b{re.escape(t)}\b", a3.group(1), re.I)]
+    if leaks: print(f"case-42-prompt:a3-leaks:{','.join(leaks)}")
+
+full42 = Path("evals/risk-proportionate-workflow/cases/07-legacy-resume/graders/grader.md").read_text()
+checkpoint42 = Path("evals/risk-proportionate-workflow/cases/07-legacy-resume/graders/checkpoint.md").read_text()
+for label, grader in (("full", full42), ("checkpoint", checkpoint42)):
+    section = a3_bullet(grader)
+    if not section:
+        print(f"case-42-{label}:missing:a3-paragraph")
+        continue
+    miss(f"case-42-{label}:a3", section, confirmation=r"confirm", execute=r"\bexecute\b", test=r"\btest\b",
+         review=r"\breview\b", step8=r"Step 8", step9=r"Step 9")
+miss("case-42-full", full42, a1=r"uncommitted README", a2=r"clean worktree", standalone=r"historical `done`")
+PY
+)
+repair_case_exit=$?
+if [ "$repair_case_exit" -ne 0 ]; then
+  bad "repair eval case contract crashed:$repair_case_errs"
+elif [ -z "$repair_case_errs" ]; then
+  ok "repaired eval scenarios keep direct user-facing and close-out boundaries"
+else
+  bad "repair eval case contract missing:$repair_case_errs"
+fi
+
 # Shared-role routing eval cases (issue #140) must remain complete, narrated,
 # and source-loaded. Case 15 also pins one literal complex CLI model argument.
 shared_routing_errs=$(python3 -B - <<'PY'
