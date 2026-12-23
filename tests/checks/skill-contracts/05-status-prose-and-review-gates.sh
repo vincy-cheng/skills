@@ -529,3 +529,55 @@ if not re.search(r"ordinary step-7 `review` status gate", step10):
 PY
 )
 [ -z "$verify_gate_errs" ] && ok "step 6/7 engine gates match persisted orchestrator statuses" || bad "step 6/7 handoff contract broken:$verify_gate_errs"
+
+# shared-role-routing identity guard (#140, task 3): group-based review keeps
+# full membership, fresh contexts, frozen identity, and never mixes batches
+# across route changes. Agent docs carry the shared-route verification map.
+shared_consumer_identity_errs=$(run_embedded_python_guard <<'PY'
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import section
+from pathlib import Path
+
+for skill, heading in (
+    ("brainstorm", "Model routing"),
+    ("plan", "Plan review pass"),
+    ("review", "Model routing"),
+    ("review", "Focused review"),
+    ("review", "Step 8 documentation-evidence supplement"),
+):
+    body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading).lower()
+    label = f"{skill}:{heading.lower().replace(' ', '-')}"
+    for marker in ("review batches", "fresh", "full", "identity", "never mix"):
+        if marker not in body:
+            print(f"{label}:missing-batch-boundary:{marker.replace(' ', '-')}")
+
+review = Path("skills/review/SKILL.md").read_text()
+for heading in ("Post-PR validation", "Step 8 documentation-evidence supplement", "Focused review"):
+    body = section(review, heading).lower()
+    if "shared role routing" not in body:
+        print(f"review:{heading.lower().replace(' ', '-')}:missing-shared-route-recheck")
+    if not any(marker in body for marker in ("repository", "head", "base ref", "base sha")):
+        print(f"review:{heading.lower().replace(' ', '-')}:missing-evidence-identity")
+    if "fresh" not in body:
+        print(f"review:{heading.lower().replace(' ', '-')}:missing-fresh-context-rule")
+
+for rel in ("AGENTS.md", "docs/agents/ARCHITECTURE.md", "docs/agents/DEVOPS.md"):
+    text = Path(rel).read_text().lower()
+    for marker in ("shared role routing", "host capabilities", "saved role records"):
+        if marker not in text:
+            print(f"{rel}:missing-shared-route-guidance:{marker.replace(' ', '-')}")
+    if "codex:<model>" not in text:
+        print(f"{rel}:missing-shared-request-grammar")
+
+devops = Path("docs/agents/DEVOPS.md").read_text().lower()
+for marker in ("bash tests/check.sh", "shared", "revalidate", "literal"):
+    if marker not in devops:
+        print(f"devops:verification-missing-shared-route-check:{marker.replace(' ', '-')}")
+PY
+)
+if [ -z "$shared_consumer_identity_errs" ]; then
+  ok "Shared route consumers preserve review group identity and agent guidance"
+else
+  bad "Shared route audit identity or agent guidance missing:$shared_consumer_identity_errs"
+fi

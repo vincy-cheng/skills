@@ -130,10 +130,12 @@ Present the design in sections scaled to their complexity — a few sentences if
 
 Host selection, lane semantics, availability checks, and dispatch rules live in `references/model-routing.md` — the single source.
 
-For architectural red-team batches, use the `red_team` step key and the shared **Review batches** contract in `references/model-routing.md`.
+Apply **[Shared role routing](../../references/model-routing.md#shared-role-routing)** and **[Host capabilities](../../references/model-routing.md#host-capabilities)** before every dispatch and retry; block on failure without substitution. Red-team routing is config-only: announce the resolved route before dispatch without a new prompt and create no saved role records.
 
-- **Codex:** resolve `red_team` first. When absent, use `codex_reviewer_model` per **Codex reviewer model** in that reference, then the session default. Ignore Claude lanes; invalid or unavailable selected routes → BLOCKED before dispatch. Record every route in the viability pass.
-- **Claude Code:** resolve `red_team` first; when absent, read `roles.reviewer` **silently** (config-only — no state-file line, no ask; unset → `session`). `session`/`claude:<name>` use the resolution rule; The built-in `cli:codex/<model>` uses the thin-driver flow. A configured external reviewer uses [Custom CLI dispatch](../../references/custom-cli-adapters.md#custom-cli-dispatch) in read-only mode. Malformed or unavailable selected lanes → BLOCKED stop-and-ask, never a silent downgrade. A blocked red-team is surfaced to the user, not skipped.
+For architectural red-team batches, use the `red_team` step key and the shared **Review batches** contract in `references/model-routing.md`. Keep **Review batches** in fresh independent contexts with full membership, frozen input and report identity. Never mix batches across group or route changes.
+
+- **Codex:** resolve the active-host `codex_reviewers.red_team` group first, then a literal shared `codex:<model>` request from config `roles.reviewer`, then `codex_reviewer_model` per **Codex reviewer model** in that reference, then the session default. Ignore unprefixed Claude lanes, including `cli:codex/<model>`. Invalid or unavailable selected routes → BLOCKED before dispatch. Record every route in the viability pass.
+- **Claude Code:** resolve the active-host `reviewers.red_team` group first; when absent, read `roles.reviewer` **silently** (config-only — no state-file line, no ask; unset → `session`). A literal `codex:<model>` request uses **Shared role routing**; `session`/`claude:<name>` use the resolution rule; the built-in `cli:codex/<model>` uses the thin-driver flow. A configured external reviewer uses [Custom CLI dispatch](../../references/custom-cli-adapters.md#custom-cli-dispatch) in read-only mode. Malformed or unavailable selected lanes → BLOCKED stop-and-ask, never a silent downgrade. A blocked red-team is surfaced to the user, not skipped.
 
 ## Spec output
 

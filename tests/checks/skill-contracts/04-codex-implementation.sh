@@ -547,3 +547,63 @@ if [ -z "$shared_role_resume_errs" ]; then
 else
   bad "Saved route resume contract missing:$shared_role_resume_errs"
 fi
+
+# shared-role-routing compatibility guard (#140, task 3): shared requests keep
+# native fallbacks for their own roles without applying legacy reviewer
+# exclusions to a literal codex:<model> selection.
+shared_consumer_codex_errs=$(run_embedded_python_guard <<'PY'
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import section
+from pathlib import Path
+
+nf = Path("skills/new-feature/SKILL.md").read_text()
+field_rules = nf[nf.index("Field rules:"):nf.index("### Index file")]
+if "codex:<model>" not in field_rules or "shared" not in field_rules.lower():
+    print("new-feature:roles-does-not-accept-shared-request")
+
+for skill, heading in (
+    ("execute-tasks", "Before starting"),
+    ("execute-tasks", "Choose a mode"),
+    ("test", "Before starting"),
+    ("test", "Dispatch the tester subagent"),
+    ("review", "Before starting"),
+    ("review", "Dispatch the reviewer subagent"),
+):
+    body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading)
+    if not body:
+        print(f"{skill}:{heading.lower().replace(' ', '-')}:section-missing")
+        continue
+    if "codex:<model>" not in body and "Shared role routing" not in body:
+        print(f"{skill}:{heading.lower().replace(' ', '-')}:shared-request-not-accepted")
+
+execute_start = section(Path("skills/execute-tasks/SKILL.md").read_text(), "Before starting")
+if "codex:<model>" not in execute_start:
+    print("execute-tasks:shared-request-missing-before-starting")
+for marker in ("Shared role routing", "Host capabilities", "Saved role records"):
+    if marker not in execute_start:
+        print(f"execute-tasks:missing-shared-route-rule:{marker.lower().replace(' ', '-')}")
+
+for step, marker in (
+    ("Step 6", "Tester"),
+    ("Step 7", "reviewer"),
+    ("Step 8", "documentation-evidence supplement"),
+    ("Step 10", "PR check"),
+):
+    body = section(nf, step)
+    if "Shared role routing" not in body and "references/model-routing.md" not in body:
+        print(f"new-feature:{step.lower().replace(' ', '-')}-does-not-route-{marker}")
+
+for skill in ("execute-tasks", "test", "review"):
+    text = Path(f"skills/{skill}/SKILL.md").read_text()
+    if "codex:<model>" not in text:
+        print(f"{skill}:no-shared-request-grammar")
+    if "Shared role routing" not in text:
+        print(f"{skill}:no-shared-routing-pointer")
+PY
+)
+if [ -z "$shared_consumer_codex_errs" ]; then
+  ok "Shared requests coexist with Codex native fallbacks across consumers"
+else
+  bad "Shared request Codex compatibility missing:$shared_consumer_codex_errs"
+fi

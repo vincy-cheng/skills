@@ -665,3 +665,113 @@ if python3 -B -m unittest discover -s tests -p test_custom_cli_adapter.py; then
 else
   bad "custom CLI adapter subprocess tests failed"
 fi
+
+# shared-role-routing consumers (#140, task 3): every dispatch site must
+# resolve shared requests through the shared procedure, announce config-only
+# reviewer selections, revalidate on each attempt, and preserve literal CLI
+# argument boundaries. Short tokens only; do not freeze prose sentences.
+run_embedded_python_guard() {
+  local output status
+  output=$(python3 -B - 2>&1)
+  status=$?
+  if [ "$status" -ne 0 ]; then
+    printf '%s%s' "$output" "${output:+ }py-guard-crashed"
+  else
+    printf '%s' "$output"
+  fi
+  return "$status"
+}
+
+shared_consumer_errs=$(run_embedded_python_guard <<'PY'
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import section
+from pathlib import Path
+
+routing = Path("references/model-routing.md").read_text()
+for heading in ("Shared role routing", "Host capabilities", "Saved role records"):
+    if not section(routing, heading):
+        print(f"routing:missing-shared-section:{heading.lower().replace(' ', '-')}")
+for marker in ("before every dispatch and retry", "requested ID", "original rejection",
+               "correction", "allowlist", "example options list", "literal CLI argument",
+               "Never change provider, mode, or model silently"):
+    if marker.lower() not in routing.lower():
+        print(f"routing:missing-shared-rule:{marker.lower().replace(' ', '-')}")
+
+agents = Path("AGENTS.md").read_text().lower()
+for marker in ("revalidat", "before every dispatch and retry", "requested ID", "original reason",
+               "corrective action", "allowlist", "example options", "literal argument",
+               "shell expansion", "never substitute"):
+    if marker.lower() not in agents:
+        print(f"agent-guidance:missing-shared-rule:{marker.lower().replace(' ', '-')}")
+
+sites = (
+    ("brainstorm", "Model routing", False),
+    ("plan", "Plan review pass", False),
+    ("execute-tasks", "Model routing", True),
+    ("test", "Model routing", True),
+    ("review", "Model routing", True),
+    ("review", "Post-PR validation", True),
+    ("review", "Step 8 documentation-evidence supplement", True),
+    ("review", "Focused review", True),
+)
+for skill, heading, uses_saved in sites:
+    body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading)
+    label = f"{skill}:{heading.lower().replace(' ', '-')}"
+    if not body:
+        print(f"{label}:section-missing")
+        continue
+    for marker in ("Shared role routing", "Host capabilities"):
+        if marker not in body:
+            print(f"{label}:missing-{marker.lower().replace(' ', '-')}")
+    if uses_saved and "Saved role records" not in body:
+        print(f"{label}:missing-saved-role-records")
+    for marker in ("before every dispatch and retry", "without substitution"):
+        if marker not in body.lower():
+            print(f"{label}:missing-shared-route-rule:{marker.replace(' ', '-')}")
+
+for skill, heading in (
+    ("execute-tasks", "Model routing"),
+    ("test", "Dispatch the tester subagent"),
+    ("review", "Dispatch the reviewer subagent"),
+):
+    body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading).lower()
+    for marker in ("one literal argument", "without shell expansion"):
+        if marker not in body:
+            print(f"{skill}:missing-cli-literal-boundary:{marker.replace(' ', '-')}")
+
+for skill in ("brainstorm", "plan"):
+    text = Path(f"skills/{skill}/SKILL.md").read_text()
+    heading = "Model routing" if skill == "brainstorm" else "Plan review pass"
+    body = section(text, heading).lower()
+    for marker in ("config-only", "announce", "before dispatch", "without a new prompt", "no saved"):
+        if marker not in body:
+            print(f"{skill}:config-only-route-missing:{marker.replace(' ', '-')}")
+
+review_before = section(Path("skills/review/SKILL.md").read_text(), "Before starting").lower()
+for marker in ("ignore", "literal shared", "codex:<model>"):
+    if marker not in review_before:
+        print(f"review:before-starting-legacy-exclusion-missing-shared-exception:{marker.replace(' ', '-')}")
+
+standalone_sites = (
+    ("execute-tasks", "Choose a mode"),
+    ("test", "Standalone mode"),
+    ("review", "Standalone mode"),
+)
+for skill, heading in standalone_sites:
+    body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading).lower()
+    for marker in ("codex:<model>", "shared role routing"):
+        if marker not in body:
+            print(f"{skill}:standalone-shared-ask-missing:{marker.replace(' ', '-')}")
+
+worker_loop = section(Path("skills/execute-tasks/SKILL.md").read_text(), "Subagent dispatch").lower()
+for marker in ("same worker", "follow-up", "shared", "report", "commit"):
+    if marker not in worker_loop:
+        print(f"execute-tasks:shared-worker-context-boundary-missing:{marker}")
+PY
+)
+if [ -z "$shared_consumer_errs" ]; then
+  ok "Shared role routing reaches every consumer with central safeguards and literal CLI boundaries"
+else
+  bad "Shared role routing consumer contract missing:$shared_consumer_errs"
+fi
