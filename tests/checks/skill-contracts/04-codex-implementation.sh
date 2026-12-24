@@ -416,3 +416,194 @@ if not re.search(r"preserve.{0,320}codex_(?:reviewer|implementer)_model", devops
 PY
 )
 if [ -z "$gate28_errs" ]; then ok "Codex implementation-model documentation is present"; else bad "Codex implementation documentation missing:$gate28_errs"; fi
+
+# shared-role-records confirmation guard (#140, task 2): Step 5 shows the
+# resolved routes in one confirmation, persists the required-role list and
+# per-role records, and validates them on resume. Schema and decision tokens
+# only; do not freeze prose sentences.
+shared_role_records_errs=$(python3 -B - <<'PY'
+import sys
+import atexit, traceback as _tb
+def _uncaught(tp, val, tb):
+    print('py-guard-crashed:' + ''.join(_tb.format_exception(tp, val, tb)).replace(chr(10), ' | ').strip())
+    atexit.register(lambda: None)
+    raise SystemExit(1)
+sys.excepthook = _uncaught
+
+sys.path.insert(0, "tests/lib")
+from sections import section
+from pathlib import Path
+
+try:
+    nf = Path("skills/new-feature/SKILL.md").read_text()
+except OSError as error:
+    print(f"new-feature:unreadable:{error}")
+    sys.exit(0)
+try:
+    routing_text = Path("references/model-routing.md").read_text()
+except OSError as error:
+    print(f"model-routing:unreadable:{error}")
+    sys.exit(0)
+
+state_tmpl = nf[nf.index("# <feat-name> — dev-flow state"):nf.index("Field rules:")]
+field_rules = nf[nf.index("Field rules:"):nf.index("### Index file")]
+step5 = section(nf, "Step 5")
+records = section(routing_text, "Saved role records")
+
+if "**Saved role record list:**" not in state_tmpl:
+    print("new-feature:state-template-missing-role-record-list")
+if "## Saved role records" not in state_tmpl:
+    print("new-feature:state-template-missing-role-records")
+for marker in ("<listed role>", "Host:", "Request:", "Mode:", "Resolved ID:", "Mapping evidence:"):
+    if marker not in state_tmpl:
+        print(f"new-feature:state-record-missing-{marker.lower().replace(' ', '-').replace(':', '')}")
+for marker in ("requested", "resolved tool", "host mode", "resolved ID", "overridden default", "per-step", "Implementer context"):
+    if marker not in step5:
+        print(f"new-feature:step5-confirmation-missing-{marker.lower().replace(' ', '-')}")
+if not any(marker in step5 for marker in ("one confirmation", "same confirmation")):
+    print("new-feature:step5-no-single-confirmation-rule")
+if not any(marker in step5 for marker in ("independent changes", "independently change")):
+    print("new-feature:step5-no-independent-change-rule")
+if "Saved role record list" not in field_rules or "Saved role records" not in field_rules:
+    print("new-feature:field-rules-no-saved-record-contract")
+if "references/model-routing.md" not in field_rules:
+    print("new-feature:field-rules-no-routing-pointer")
+if not records:
+    print("model-routing:missing-saved-role-records-section")
+for marker in ("Host:", "Request:", "Mode:", "Resolved ID:", "Mapping evidence:"):
+    if marker not in records:
+        print(f"model-routing:records-missing-{marker.lower().replace(' ', '-').replace(':', '')}")
+for marker in ("exact agreement", "missing", "extra", "duplicate", "inconsistent", "orphan", "records without a list"):
+    if marker not in records:
+        print(f"model-routing:records-no-list-validation:{marker.replace(' ', '-')}")
+for marker in ("before every dispatch", "retry", "repair"):
+    if marker not in records:
+        print(f"model-routing:records-no-validation-timing:{marker.replace(' ', '-')}")
+if "neither field" not in records or "legacy rules" not in records:
+    print("model-routing:records-no-legacy-fallback")
+if "unlisted role" not in records or "shared default" not in records:
+    print("model-routing:records-no-unlisted-legacy-rule")
+PY
+)
+shared_role_records_errs_rc=$? 2>/dev/null || true
+[ -n "$shared_role_records_errs_rc" ] && [ "$shared_role_records_errs_rc" != "0" ] && shared_role_records_errs="$shared_role_records_errs py-guard-crashed"
+if [ -z "$shared_role_records_errs" ]; then
+  ok "Shared role confirmation and saved-route records are validated"
+else
+  bad "Shared role confirmation or saved-route records missing:$shared_role_records_errs"
+fi
+
+# shared-role-records resume guard (#140, task 2): an inline override survives
+# config edits, and missing listed records or incompatible host changes stop
+# dispatch while preserving the saved choices.
+shared_role_resume_errs=$(python3 -B - <<'PY'
+import sys
+import atexit, traceback as _tb
+def _uncaught(tp, val, tb):
+    print('py-guard-crashed:' + ''.join(_tb.format_exception(tp, val, tb)).replace(chr(10), ' | ').strip())
+    atexit.register(lambda: None)
+    raise SystemExit(1)
+sys.excepthook = _uncaught
+
+sys.path.insert(0, "tests/lib")
+from sections import section
+from pathlib import Path
+
+try:
+    nf = Path("skills/new-feature/SKILL.md").read_text()
+except OSError as error:
+    print(f"new-feature:unreadable:{error}")
+    sys.exit(0)
+try:
+    routing_text = Path("references/model-routing.md").read_text()
+except OSError as error:
+    print(f"model-routing:unreadable:{error}")
+    sys.exit(0)
+
+step5 = section(nf, "Step 5")
+records = section(routing_text, "Saved role records")
+if "_(not used — inline)_" not in step5:
+    print("new-feature:step5-no-inline-record-marker")
+if "not-used" not in step5:
+    print("new-feature:step5-no-inline-context")
+if "_(not used — inline)_" not in records:
+    print("model-routing:records-no-inline-marker")
+if "not-used" not in records:
+    print("model-routing:records-no-inline-context")
+if not ("stays inline" in records and "config edits" in records):
+    print("model-routing:inline-does-not-survive-config-edit")
+if not ("listed reviewer" in records and "block before dispatch" in records):
+    print("model-routing:missing-listed-reviewer-no-dispatch-block")
+if not ("incompatible host change" in records and "different mode" in records and "unverified different ID" in records):
+    print("model-routing:no-incompatible-host-change-rule")
+if not ("Preserve the saved choices" in records and "do not rewrite" in records):
+    print("model-routing:no-preserve-on-failure-rule")
+PY
+)
+shared_role_resume_errs_rc=$? 2>/dev/null || true
+[ -n "$shared_role_resume_errs_rc" ] && [ "$shared_role_resume_errs_rc" != "0" ] && shared_role_resume_errs="$shared_role_resume_errs py-guard-crashed"
+if [ -z "$shared_role_resume_errs" ]; then
+  ok "Saved route records preserve inline choices and block incompatible resume"
+else
+  bad "Saved route resume contract missing:$shared_role_resume_errs"
+fi
+
+# shared-role-routing compatibility guard (#140, task 3): shared requests keep
+# native fallbacks for their own roles without applying legacy reviewer
+# exclusions to a literal codex:<model> selection.
+shared_consumer_codex_errs=$(run_embedded_python_guard <<'PY'
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import section
+from pathlib import Path
+
+nf = Path("skills/new-feature/SKILL.md").read_text()
+field_rules = nf[nf.index("Field rules:"):nf.index("### Index file")]
+if "codex:<model>" not in field_rules or "shared" not in field_rules.lower():
+    print("new-feature:roles-does-not-accept-shared-request")
+
+for skill, heading in (
+    ("execute-tasks", "Before starting"),
+    ("execute-tasks", "Choose a mode"),
+    ("test", "Before starting"),
+    ("test", "Dispatch the tester subagent"),
+    ("review", "Before starting"),
+    ("review", "Dispatch the reviewer subagent"),
+):
+    body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading)
+    if not body:
+        print(f"{skill}:{heading.lower().replace(' ', '-')}:section-missing")
+        continue
+    if "codex:<model>" not in body and "Shared role routing" not in body:
+        print(f"{skill}:{heading.lower().replace(' ', '-')}:shared-request-not-accepted")
+
+execute_start = section(Path("skills/execute-tasks/SKILL.md").read_text(), "Before starting")
+if "codex:<model>" not in execute_start:
+    print("execute-tasks:shared-request-missing-before-starting")
+for marker in ("Shared role routing", "Host capabilities", "Saved role records"):
+    if marker not in execute_start:
+        print(f"execute-tasks:missing-shared-route-rule:{marker.lower().replace(' ', '-')}")
+
+for step, marker in (
+    ("Step 6", "Tester"),
+    ("Step 7", "reviewer"),
+    ("Step 8", "documentation-evidence supplement"),
+    ("Step 10", "PR check"),
+):
+    body = section(nf, step)
+    if "Shared role routing" not in body and "references/model-routing.md" not in body:
+        print(f"new-feature:{step.lower().replace(' ', '-')}-does-not-route-{marker}")
+
+for skill in ("execute-tasks", "test", "review"):
+    text = Path(f"skills/{skill}/SKILL.md").read_text()
+    if "codex:<model>" not in text:
+        print(f"{skill}:no-shared-request-grammar")
+    if "Shared role routing" not in text:
+        print(f"{skill}:no-shared-routing-pointer")
+PY
+)
+if [ -z "$shared_consumer_codex_errs" ]; then
+  ok "Shared requests coexist with Codex native fallbacks across consumers"
+else
+  bad "Shared request Codex compatibility missing:$shared_consumer_codex_errs"
+fi

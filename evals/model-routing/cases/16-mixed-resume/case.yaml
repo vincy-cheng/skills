@@ -1,0 +1,9 @@
+schema_version: "1.0"
+name: 16-mixed-resume
+description: "Mixed shared and legacy defaults, saved role records, legacy runs, and inline resume keep exact role choices"
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools:
+    - Read
+    - Skill

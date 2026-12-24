@@ -181,6 +181,8 @@ require("references/model-routing.md", r"## Harness usage diagnosis.*?request lo
 # Review is not a rerun of the test gate, and its concise return must not hide findings.
 require("skills/review/SKILL.md", r"orchestrator.{0,200}(?:read|reads).{0,200}(?:review )?report", "review-report-read")
 require("skills/review/SKILL.md", r"decision-relevant findings?", "decision-findings")
+for marker in ("Report contract", "The relayed payload", "Report + verdict"):
+    require("skills/review/SKILL.md", re.escape(marker) + r"[^\n]*counts, required evidence, and the report path", f"review-payload:{marker}")
 
 # The three dispatching skills point to the shared boundary instead of copying it.
 for path in (

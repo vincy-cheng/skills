@@ -21,7 +21,8 @@ If running inside dev-flow (state file at `docs/features/.feature-states/<feat-n
 
 Dev-flow mode — read the state file's **Roles block** (the Tester line) before dispatching the tester:
 
-- Block has a Tester lane value (`session`, `claude:<name>`, `cli:<tool>/<model>`) → dispatch on it per `## Model routing`.
+- Block has a Tester lane value (`session`, `claude:<name>`, `cli:<tool>/<model>`, `codex:<model>`) → dispatch on it per `## Model routing`.
+- A literal `codex:<model>` Tester request follows **Shared role routing**, **Host capabilities**, and **Saved role records** before dispatch.
 - Block missing, empty, or the Tester line absent → **stop; report "step 5's combined Roles ask was skipped"** — do not dispatch the tester, do not re-ask from this skill. Return to new-feature step 5 (the orchestrator asks and writes the picks, then re-invokes). A stop here is a visible gate failure, the same form as the Goal-status gate.
 - Malformed lane value → BLOCKED stop-and-ask per `references/model-routing.md`'s error contract — never treated as unset.
 - Missing-block recovery paths (user-confirmed crash-recovery, pre-Roles upgrade mapping) → follow `references/model-routing.md`'s *Before-starting procedures* section — the only ask-from-here path is a user-confirmed crash recovery; every other missing-block shape stays a stop.
@@ -44,6 +45,7 @@ Spawn **one** fresh tester subagent on the Tester lane. Never run the gate inlin
 
 **Lane shapes:**
 
+- **Shared `codex:<model>`** → follow **Shared role routing**, **Host capabilities**, and **Saved role records**; on Claude Code pass the exact ID as one literal argument without shell expansion.
 - **Codex native `session`** → dispatch a fresh native subagent with the confirmed Tester model per **Codex tester model**.
 - **Claude Code `session` / `claude:<name>`** → Agent-tool dispatch, shape per `## Model routing`'s resolution rule.
 - **Built-in `cli:codex/<model>`** → thin-driver flow per `references/model-routing.md`: the driver composes the brief + report contract (copied **verbatim at runtime** from this skill's brief/report sections above) into `docs/features/.routing/<feat>/`, runs the CLI (`--sandbox workspace-write` per the routing doc's sandbox map), and the external model writes its full report to the same `docs/features/.test/<feat-name>/test-report.md` path. **Known limitation:** a suite needing network installs fails under the sandbox — a known BLOCKED with a resume hint, never a false red. Availability failures → BLOCKED stop-and-ask, never a silent downgrade.
@@ -67,6 +69,8 @@ For the Step 10 validation subflow, the orchestrator owns the CI wait budget: it
 ## Model routing
 
 Lane semantics, availability checks, and the thin-driver flow live in `references/model-routing.md` — the single source; this skill does not re-derive them. This skill's Tester line comes from the state file's Roles block (dev-flow mode) or the standalone ask. Roles block missing → stop per `## Before starting`; malformed lane → BLOCKED stop-and-ask; any lane unavailable → BLOCKED stop-and-ask, never a silent downgrade.
+
+Apply **[Shared role routing](../../references/model-routing.md#shared-role-routing)**, **[Host capabilities](../../references/model-routing.md#host-capabilities)**, and **[Saved role records](../../references/model-routing.md#saved-role-records)** before every dispatch and retry; block on failure without substitution.
 
 On either host, when the selected Tester route uses a configured external executable, use [Custom CLI dispatch](../../references/custom-cli-adapters.md#custom-cli-dispatch). Read the accepted report before returning the green or red gate verdict.
 
@@ -99,7 +103,7 @@ Keep the report file. Never delete or overwrite — archive per the re-run rule 
 
 ## Standalone mode (outside dev-flow)
 
-No state file → ask for the base branch (or infer via `git merge-base <default>...HEAD`), **ask for the Tester lane** (no Roles block exists to read; default: `session`), and dispatch the same subagent. Report home: `docs/features/.test/<branch-name>/test-report.md` (slashes flattened to dashes).
+No state file → ask for the base branch (or infer via `git merge-base <default>...HEAD`), **ask for the Tester lane** (no Roles block exists to read; default: `session`), and dispatch the same subagent. The ask also accepts a literal shared `codex:<model>` request through **Shared role routing** and **Host capabilities**, revalidated before dispatch, with no **Saved role records**. Report home: `docs/features/.test/<branch-name>/test-report.md` (slashes flattened to dashes).
 
 ## What not to do
 
