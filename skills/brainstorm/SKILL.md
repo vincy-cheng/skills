@@ -86,6 +86,16 @@ Facts are your job, never your human partner's. Before asking design questions, 
 
 Search and research are **read-only**: when the surface is large (many directories, multi-source web research), fan out parallel Explore/research subagents freely. This is the free counterpart to execute-tasks' serial rule — one-at-a-time applies only to tree-mutating implementers, never to reading.
 
+## Domain decisions
+
+Even a clear brief can hide a choice. Check constraints, failure modes, source data and ways to verify the result. Select concepts by their effect on the design or acceptance, with no fixed count. Give a short overview before asking about the first open decision. For each relevant concept, name it, explain it in plain language and show what changes. Skip settled questions.
+
+For example, idempotency means retrying one payment request has one effect. Duplicate detection flags separate payments that look alike. Ask how a retry and a second same-amount purchase should behave. Only include behavior the user approves.
+
+Use a technical term directly when it preserves the user's meaning. If it implies a particular solution or interpretation, explain the alternatives and ask first. In Chinese, prefer familiar wording. Keep the English term when the translation is uncommon or the team uses English. Explain it in plain Chinese on first use. Keep the chosen term consistent through the spec, plan and issue.
+
+Resolve vague goals with examples or measurable conditions, one question at a time. For “make search faster,” establish the operation, representative workload, baseline or measurement method, and agreed target. Ask for missing evidence or agreement before recording a target.
+
 ## The design tree
 
 Map the design as a **tree**: every decision branches into the decisions that hang off it. Work the tree **one question per message**.

@@ -262,3 +262,15 @@ if not re.search(r"three writes", workflow) or not re.search(r"manual merge", wo
 PY
 )
 [ -z "$build_docs_errs" ] && ok "known documentation work is included in build without changing status or merge gates" || bad "build documentation contract missing:$build_docs_errs"
+
+# Keep the interview contract in brainstorm and the orchestrator's link live.
+brainstorm=skills/brainstorm/SKILL.md
+if $G -q '^## Domain decisions' "$brainstorm" &&
+   $G -q 'overview before asking' "$brainstorm" &&
+   $G -q 'plain Chinese' "$brainstorm" &&
+   $G -q 'representative workload' "$brainstorm" &&
+   $G -q 'brainstorm/SKILL.md#domain-decisions' skills/new-feature/SKILL.md; then
+  ok "brainstorm surfaces domain decisions and measurable goals"
+else
+  bad "missing domain decisions, terminology, measurement or Step 1 link"
+fi
