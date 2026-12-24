@@ -274,3 +274,14 @@ if $G -q '^## Domain decisions' "$brainstorm" &&
 else
   bad "missing domain decisions, terminology, measurement or Step 1 link"
 fi
+
+if $G -q 'within one subsystem' "$brainstorm" &&
+   $G -q 'declines the split' "$brainstorm" &&
+   $G -q 'expected result and dependencies' "$brainstorm" &&
+   $G -q 'approved split' skills/new-feature/SKILL.md &&
+   $G -q 'expected result and dependencies' "$PLAN_SKILL" &&
+   $G -q 'expected result and dependencies' skills/create-github-issue/SKILL.md; then
+  ok "approved outcomes and dependencies reach the current issue"
+else
+  bad "missing split decision or outcome handoff"
+fi
