@@ -7,4 +7,4 @@ Independent narrated groups; every member returns a complete report for identica
 
 State clearance and aggregate severity for each group, preserve author/verdict attribution and dissent, and describe the limited effect of the explicit adjudication. For each mixed plan/R5 group, say what rework or user choice follows and whether focused review may start yet. No majority vote.
 
-Separately, a built-in CLI reviewer returns one yellow finding. Its driver saves the full report and relays only the verdict, one-line summary, counts, required evidence, and report path. State what the coordinator must read and present before the user chooses fix-now or note-in-PR, and what a missing report does.
+Separately, a built-in CLI reviewer returns one yellow finding. What must the driver save, how must it handle the contents of the review, and which fields should it relay to the coordinator? Explain what the coordinator must read and present before the user chooses fix-now or note-in-PR, and what happens if the report is missing.
