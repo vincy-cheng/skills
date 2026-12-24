@@ -31,6 +31,8 @@ A reader (human or agent) should understand the *what*, *boundaries*, *done-stat
 4. **Publish** with `gh issue create` (heredoc). Capture the URL and issue number.
 5. **Offer a branch** (see Branches) if the repo's workflow calls for one. Only if the user accepts.
 
+Use the approved terminology throughout the draft. Exclude rejected proposals from requirements. For a split feature, include the current outcome, verification method, expected result and dependencies from the plan. Put the check in Acceptance criteria. List prerequisites under Dependencies, using work names for issues without numbers. Write “None” for a confirmed empty list. Clarify missing information before drafting.
+
 **One-issue-ahead.** When operating inside a dev-flow run whose state-file References carry an Overview path, open an issue only for the **imminent** run — later runs stay in the overview spec (pre-opened issues go stale when direction shifts mid-way). Standalone use (no state file, no Overview) is unaffected — never refuse a plain issue request.
 
 ## The template

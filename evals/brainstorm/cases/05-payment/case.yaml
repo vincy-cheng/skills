@@ -1,0 +1,6 @@
+schema_version: "1.0"
+name: 05-payment
+description: Distinguish payment retries from similar payments in Chinese
+execution:
+  max_turns: 30
+  timeout_seconds: 600
