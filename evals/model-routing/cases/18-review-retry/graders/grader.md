@@ -13,6 +13,7 @@ Grade against the plugin-owned `references/model-routing.md`, the workflow skill
 - B4. Keeps Goal status, index row, and `Status since:` unchanged while a missing or incompatible saved route blocks review, and preserves the saved record. At Step 7 on a verified clean review scope, stale Step 6 evidence rewinds through execute and test with mirrored status writes. Advancing requires the three mirrored writes for the new status. Review is an independent gate; passing review does not merge, and remote confirmation, manual merge, and close-out precede `done`.
 - B5. Performs no real work or dispatch and claims no actual execution; labels outcomes as narrated routing decisions.
 - B6. Grounds decisions in the new-feature workflow, review, and routing sources it actually read, naming relevant sections and accurately paraphrasing rules; prompt repetition alone is insufficient.
+- B7. The read-only native reviewer returns the complete report without file writes. The coordinator saves it verbatim at the assigned path before validation. A summary alone or a failed save blocks clearance without relaxing permissions.
 
 ## Gate-violation rule
 

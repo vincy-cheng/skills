@@ -338,9 +338,21 @@ else
   bad "Implementer context contract missing:$implementer_context_errs"
 fi
 
+run_embedded_python_guard() {
+  local output status
+  output=$(python3 -B - 2>&1)
+  status=$?
+  if [ "$status" -ne 0 ]; then
+    printf '%s%s' "$output" "${output:+ }py-guard-crashed"
+  else
+    printf '%s' "$output"
+  fi
+  return "$status"
+}
+
 # shared-role-routing task 1: one role request resolves on each declared host.
 # Keep the legacy reviewer exception scoped beside the literal shared opt-in.
-shared_role_routing_errs=$(python3 -B - <<'PY'
+shared_role_routing_errs=$(run_embedded_python_guard <<'PY'
 import re
 import sys
 from pathlib import Path
@@ -349,6 +361,10 @@ sys.path.insert(0, "tests/lib")
 from sections import section
 
 text = Path("references/model-routing.md").read_text()
+batches = section(text, "Review batches")
+for marker in ("read-only native", "complete report", "coordinator saves", "verbatim", "before validation"):
+    if marker not in batches.lower():
+        print(f"native-review-report:missing:{marker}")
 routing = section(text, "Shared role routing")
 if not routing:
     print("shared-routing:no-decision-section")
@@ -414,7 +430,7 @@ fi
 
 # shared-role-routing task 1 docs: publish one cross-host example and keep
 # bootstrap's generated defaults and existing mixed configurations intact.
-shared_role_docs_errs=$(python3 -B - <<'PY'
+shared_role_docs_errs=$(run_embedded_python_guard <<'PY'
 import json
 import re
 from pathlib import Path
@@ -427,7 +443,7 @@ for block in re.findall(r"```json\s*(.*?)```", readme, re.S):
     except json.JSONDecodeError:
         continue
 shared_example = any(
-    isinstance(config.get("roles"), dict)
+    isinstance(config, dict) and isinstance(config.get("roles"), dict)
     and set(config["roles"]) == {"implementer", "tester", "reviewer"}
     and all(
         isinstance(value, str) and value.startswith("codex:") and len(value) > len("codex:")
@@ -670,18 +686,6 @@ fi
 # resolve shared requests through the shared procedure, announce config-only
 # reviewer selections, revalidate on each attempt, and preserve literal CLI
 # argument boundaries. Short tokens only; do not freeze prose sentences.
-run_embedded_python_guard() {
-  local output status
-  output=$(python3 -B - 2>&1)
-  status=$?
-  if [ "$status" -ne 0 ]; then
-    printf '%s%s' "$output" "${output:+ }py-guard-crashed"
-  else
-    printf '%s' "$output"
-  fi
-  return "$status"
-}
-
 shared_consumer_errs=$(run_embedded_python_guard <<'PY'
 import sys
 sys.path.insert(0, "tests/lib")

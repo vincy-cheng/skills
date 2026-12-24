@@ -62,7 +62,7 @@ Apply the **Review batches** recovery rule before dispatching on resume. For a n
 2. **Base branch + diff command** — `git diff <base>...HEAD` (plus `git log <base>..HEAD --oneline` for commit shape). Bind the diff to the captured base and head SHAs and make the complete scoped diff and relevant source available to every reviewer. Use `git diff --stat <base>...HEAD` for the handoff summary. A stat or selected hunks alone leave the round pending.
 3. **Spec and plan paths** — under `docs/features/`; the subagent reads them itself.
 4. **The methodology** (R1–R4) — give the subagent the **absolute paths** to both `references/clean-code.md` and `references/architecture.md`, resolved from this skill's host-provided base directory, not the target repository. Require it to read both before R4. These references carry R4 only. Paste **R1–R2's and R3's section bodies** (spec coverage / plan coverage / obvious-issue scan) and the **verdict contract** (R5) into the dispatch too.
-5. **Report contract** — full findings go to each member's unique report destination under `docs/features/.review/<feat-name>/batches/main_review/round-<N>/reviewer-<I>.md` for a multi-member group (gitignored); a single reviewer keeps the existing `review-report.md` path and output contract. The return holds the verdict (`green`/`blue`/`yellow`/`red`), a one-line summary, counts, required evidence, and the report path. Detail stays in the report. The orchestrator reads the report before aggregating, validates every member report and frozen input, then writes the aggregate to `docs/features/.review/<feat-name>/review-report.md`; preserve individual verdicts, author attribution, and dissent while deduplicating displayed findings.
+5. **Report contract** — apply [Review batches](../../references/model-routing.md#review-batches) to every report below. Read-only native reviewers return the complete report for the coordinator to save verbatim. Full findings go to each member's unique report destination under `docs/features/.review/<feat-name>/batches/main_review/round-<N>/reviewer-<I>.md` for a multi-member group (gitignored); a single reviewer keeps the existing `review-report.md` path and output contract. After saving the report, the compact handoff holds the verdict (`green`/`blue`/`yellow`/`red`), a one-line summary, counts, required evidence, and the report path. Detail stays in the report. The orchestrator reads the report before aggregating, validates every member report and frozen input, then writes the aggregate to `docs/features/.review/<feat-name>/review-report.md`; preserve individual verdicts, author attribution, and dissent while deduplicating displayed findings.
 
 **Re-review: archive, never overwrite.** If `review-report.md` exists from a prior round, rename it to `review-report-<n>.md` (`-1`, `-2`, …) before dispatching. `review-report.md` is always the latest; each round keeps its record.
 
@@ -89,7 +89,7 @@ For a Claude Code reviewer group, dispatch configured external members through [
 
 ## The review (run by the reviewer subagent)
 
-Run these in order. Write findings to the report file as you go, in the color-coded format below. Do not fix anything — review and report; the orchestrator and user decide fixes.
+Run these in order. Include all findings in the report, in the color-coded format below. Do not fix anything — review and report; the orchestrator and user decide fixes.
 
 ### Report format (color-coded)
 
@@ -133,7 +133,7 @@ Read the changed code in place (open the files, not just the diff hunks). Before
 
 ### R5. Verdict
 
-Return one of (verdict inline, detail in the report file):
+Include one verdict and all supporting details in the report:
 
 - **Green** — step 6's test gate already green; spec covered, no obvious issues. Ready for step 8.
 - **Blue** — trivial findings, not worth a loop. List them in the report, record them for the PR body, and advance to step 8 without asking. If the user explicitly asks to fix a blue finding, treat that request as yellow's fix-now path (red-loop rewind with the findings).
@@ -167,7 +167,7 @@ Triggers when the state's **Risk tier** is `high — <categories>` (not waived),
 
 **Any number of triggered categories → still one focused group** with the combined brief sent identically to each configured reviewer; categories do not multiply the reviewer count. When >2 categories trigger, add a one-line user note (a wide risk surface is worth their attention — it is not a plan defect and there is no bounce). Deep-scan only the triggered categories; do not redo R1–R4 or the independent main review.
 
-**Report + verdict** — same R5 contract and color-coded report format. For a multi-member focused group, each member writes to `docs/features/.review/<feat-name>/batches/focused_review/round-<N>/reviewer-<I>.md`; a single reviewer keeps the existing individual report path. After all reports and frozen inputs validate, aggregate into the existing `docs/features/.review/<feat-name>/review-report-focused.md` (gitignored; same archive rules — never shares the main report's path). The return holds the verdict, one-line summary, counts, required evidence, and the report path. The orchestrator reads the report before recording the current aggregate in the state's **Focused verdict** field, then acts: **hard gate — every member of both required groups must complete and both aggregates must clear.** Any red → red-loop rewind to step 5; yellow → the same fix-now / note-in-PR prompt; green/blue → advance to step 8.
+**Report + verdict** — same R5 contract and color-coded report format. For a multi-member focused group, each member’s report goes to `docs/features/.review/<feat-name>/batches/focused_review/round-<N>/reviewer-<I>.md`; a single reviewer keeps the existing individual report path. After all reports and frozen inputs validate, aggregate into the existing `docs/features/.review/<feat-name>/review-report-focused.md` (gitignored; same archive rules — never shares the main report's path). After saving the report, the compact handoff holds the verdict, one-line summary, counts, required evidence, and the report path. The orchestrator reads the report before recording the current aggregate in the state's **Focused verdict** field, then acts: **hard gate — every member of both required groups must complete and both aggregates must clear.** Any red → red-loop rewind to step 5; yellow → the same fix-now / note-in-PR prompt; green/blue → advance to step 8.
 
 ## Standalone mode (outside dev-flow)
 
