@@ -290,8 +290,7 @@ if '"codex_reviewer_model"' not in schema:
 paths = (
     ("brainstorm", "Model routing"),
     ("plan", "Plan review pass"),
-    ("review", "Dispatch the reviewer subagent"),
-    ("review", "Focused review"),
+    ("review", "Model routing"),
 )
 for skill, heading in paths:
     body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading)
@@ -299,6 +298,9 @@ for skill, heading in paths:
         if marker not in body:
             print(f"{skill}:{heading}:missing-{marker}")
 review = Path("skills/review/SKILL.md").read_text()
+for heading in ("Dispatch the reviewer subagent", "Focused review"):
+    if "(#model-routing)" not in section(review, heading):
+        print(f"review:{heading}:missing-routing-link")
 for heading in ("Before starting", "Standalone mode"):
     body = section(review, heading)
     if "Codex" not in body or "Claude Code" not in body:
@@ -307,7 +309,7 @@ plan_pass = section(Path("skills/plan/SKILL.md").read_text(), "Plan review pass"
 if not re.search(r"[Ss]tandalone.*Codex", plan_pass, re.S):
     print("plan:standalone-codex-resolution-missing")
 nf = Path("skills/new-feature/SKILL.md").read_text()
-if "codex_reviewer_model" not in section(nf, "Step 7"):
+if "../review/SKILL.md#model-routing" not in section(nf, "Step 7"):
     print("new-feature:step7-codex-routing-missing")
 
 readme = Path("README.md").read_text()

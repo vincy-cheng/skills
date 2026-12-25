@@ -338,18 +338,6 @@ else
   bad "Implementer context contract missing:$implementer_context_errs"
 fi
 
-run_embedded_python_guard() {
-  local output status
-  output=$(python3 -B - 2>&1)
-  status=$?
-  if [ "$status" -ne 0 ]; then
-    printf '%s%s' "$output" "${output:+ }py-guard-crashed"
-  else
-    printf '%s' "$output"
-  fi
-  return "$status"
-}
-
 # shared-role-routing task 1: one role request resolves on each declared host.
 # Keep the legacy reviewer exception scoped beside the literal shared opt-in.
 shared_role_routing_errs=$(run_embedded_python_guard <<'PY'
@@ -757,6 +745,10 @@ for marker in ("ignore", "literal shared", "codex:<model>"):
     if marker not in review_before:
         print(f"review:before-starting-legacy-exclusion-missing-shared-exception:{marker.replace(' ', '-')}")
 
+review_routing = section(Path("skills/review/SKILL.md").read_text(), "Model routing")
+if "#saved-role-records" not in review_routing or "unlisted" not in review_routing:
+    print("review:missing-unlisted-role-resume-rule")
+
 standalone_sites = (
     ("execute-tasks", "Choose a mode"),
     ("test", "Standalone mode"),
@@ -764,7 +756,7 @@ standalone_sites = (
 )
 for skill, heading in standalone_sites:
     body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading).lower()
-    for marker in ("codex:<model>", "shared role routing"):
+    for marker in ("codex:<model>", "shared role routing", "before asking", "prefill"):
         if marker not in body:
             print(f"{skill}:standalone-shared-ask-missing:{marker.replace(' ', '-')}")
 

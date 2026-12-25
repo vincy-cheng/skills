@@ -37,7 +37,7 @@ Standalone mode (no state file) → there is no step 6; ask the Tester lane your
 
 ## The tester lane (dev-flow mode: read, don't ask)
 
-In dev-flow mode the orchestrator already asked the combined Roles ask at step 5 and wrote the picks to the state file's Roles block — read the Tester line and, on Codex, the saved **Codex tester model** per the [routing contract](../../references/model-routing.md#codex-tester-model); don't re-ask. A missing block or line is a skipped ask: stop and report it per `## Before starting` — never fill it in from here. In standalone mode ask the user, default `session`, and on Codex prefill the native Tester model using the same contract.
+In dev-flow mode the orchestrator already asked the combined Roles ask at step 5 and wrote the picks to the state file's Roles block — read the Tester line and, on Codex, the saved **Codex tester model** per the [routing contract](../../references/model-routing.md#codex-tester-model); don't re-ask. A missing block or line is a skipped ask: stop and report it per `## Before starting` — never fill it in from here. For standalone selection, follow [Standalone mode](#standalone-mode).
 
 ## Dispatch the tester subagent
 
@@ -103,7 +103,7 @@ Keep the report file. Never delete or overwrite — archive per the re-run rule 
 
 ## Standalone mode (outside dev-flow)
 
-No state file → ask for the base branch (or infer via `git merge-base <default>...HEAD`), **ask for the Tester lane** (no Roles block exists to read; default: `session`), and dispatch the same subagent. The ask also accepts a literal shared `codex:<model>` request through **Shared role routing** and **Host capabilities**, revalidated before dispatch, with no **Saved role records**. Report home: `docs/features/.test/<branch-name>/test-report.md` (slashes flattened to dashes).
+No state file → ask for the base branch (or infer via `git merge-base <default>...HEAD`), then resolve `roles.tester` through **Shared role routing** before asking for the Tester lane. Prefill the winning `codex:<model>` request and show its source and any overridden legacy default. Otherwise default to `session` and on Codex apply **Codex tester model**. Allow an override in the same ask. Revalidate the confirmed route through **Host capabilities** before dispatch. Standalone runs have no **Saved role records**. Report home: `docs/features/.test/<branch-name>/test-report.md` (slashes flattened to dashes).
 
 ## What not to do
 

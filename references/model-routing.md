@@ -215,7 +215,7 @@ For native execution, pass the validated string exactly as the native subagent `
 
 ## Codex tester model
 
-On Codex, `codex_tester_model` prefills a native `session` tester in the Step 5 combined Roles ask or the standalone test ask. It is independent of `codex_implementer_model`. If the configured Tester lane conflicts, present the native prefill and the configured lane for explicit resolution, as with Implementer. A `claude:<name>` lane is only usable on Claude Code. On Claude Code, ignore the Codex tester key and state field entirely, including malformed values.
+On Codex, only when no shared Tester request or saved choice wins, `codex_tester_model` prefills a native `session` tester in the Step 5 combined Roles ask or the standalone test ask. It is independent of `codex_implementer_model`. If the configured Tester lane conflicts, present the native prefill and the configured lane for explicit resolution, as with Implementer. A `claude:<name>` lane is only usable on Claude Code. On Claude Code, ignore the Codex tester key and state field entirely, including malformed values.
 
 In dev-flow, persist the confirmed Tester lane and an optional **Codex tester model** field outside the Roles block. Record the exact native model or `_(session default)_` for `session`, or `_(not used — cli)_` for an explicit CLI lane. An explicit override affects only Tester and survives later config edits. On resume and retry, use the saved choice. A legacy run without this field retains its saved Tester routing until the user explicitly changes it. Standalone test uses the choice confirmed in its own ask.
 

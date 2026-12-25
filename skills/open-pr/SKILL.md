@@ -32,13 +32,13 @@ For an existing PR, use its recorded number/URL and verify repository, source br
 
 ## Existing PR repair loop
 
-Show the proposed update and wait for confirmation, preserving the PR number, URL, and issue link. Fetch the latest PR body before showing the update, verify the unchanged body and PR identity before any authorized edit, and update only the managed **Review notes** section. Add a first note when the section is missing, replace changed notes, remove stale notes, and skip identical notes. Preserve unrelated body content and identity. Do not clobber human text. Show the actual body change and the commits together for confirmation, and persist the confirmed body only after the authorized push succeeds. Sync-only mode makes no PR edits, and the existing PR's Draft or ready status stays unchanged. Then push the authorized local branch update so the existing PR updates; never call `gh pr create` or create another issue. An ambiguous or absent match → stop and ask; do not create a replacement during resume.
+Show the proposed update and wait for confirmation, preserving the PR number, URL, and issue link. Fetch the latest PR body before showing the update, verify the unchanged body and PR identity before any authorized edit, and update only the managed **Review notes** section using the same inclusion rules as a new PR. Add a first note when the section is missing, replace changed notes, remove stale notes, and skip identical notes. Preserve unrelated body content and identity. Do not clobber human text. Show the actual body change and the commits together for confirmation, and persist the confirmed body only after the authorized push succeeds. Sync-only mode makes no PR edits, and the existing PR's Draft or ready status stays unchanged. Then push the authorized local branch update so the existing PR updates; never call `gh pr create` or create another issue. An ambiguous or absent match → stop and ask; do not create a replacement during resume.
 
 ## Draft the PR body (new PR only)
 
 Mine the issue body and the branch's commit messages — the PR body summarizes what and why, translating the issue's structure, not re-deriving it:
 
-Include the current review's recorded blue findings under a **Review notes** heading in the PR body. These are accepted review notes, not scope changes.
+Use only the current review round for **Review notes**. Keep the issue closing keyword outside the managed notes even when removing the last note.
 
 ```markdown
 ## Summary
@@ -51,7 +51,7 @@ Include the current review's recorded blue findings under a **Review notes** hea
 
 ## Review notes
 
-<Recorded blue review findings from the current review; omit this section when none.>
+<Include recorded BLUE review findings and YELLOW findings the user chose to “Note in PR” from main and focused reviews. Omit this section only when neither applies.>
 
 Closes #11
 ```

@@ -136,7 +136,7 @@ PY
 # BLUE must be a single clear-to-proceed verdict: auto-record findings for the PR,
 # no default prompt, focused review still runs on high risk, and mixed aggregates
 # keep yellow/red decisions while preserving all findings.
-blue_unified_errs=$(python3 -B - <<'PY'
+blue_unified_errs=$(run_embedded_python_guard <<'PY'
 import re
 from pathlib import Path
 
@@ -178,6 +178,9 @@ if not re.search(r"yellow.{0,160}fix-now/note-in-PR", step7_body, re.I | re.S):
     print("new-feature:step7-yellow-choice-lost")
 if "## Review notes" not in pr_body or not re.search(r"recorded blue review findings", pr_body, re.I):
     print("open-pr:pr-body-does-not-carry-blue-notes")
+notes = pr_body.split("## Review notes", 1)[-1].split("Closes #", 1)[0]
+if not all(term in notes.lower() for term in ("yellow", "note in pr", "main and focused", "neither")):
+    print("open-pr:missing-accepted-yellow-or-mixed-review-notes")
 PY
 )
 [ -z "$blue_unified_errs" ] && ok "BLUE is auto-recorded for the PR without default prompts and keeps focused/yellow gates" || bad "BLUE contract is not unified:$blue_unified_errs"
@@ -232,7 +235,7 @@ fi
 # Step 10 and Step 11 details live in lazy-loaded references; the orchestrator
 # verifies the status gate, loads exactly the matching procedure, and stops on a
 # missing or unreadable reference without losing the current status.
-delivery_split_errs=$(python3 -B - <<'PY'
+delivery_split_errs=$(run_embedded_python_guard <<'PY'
 from pathlib import Path
 import re
 
