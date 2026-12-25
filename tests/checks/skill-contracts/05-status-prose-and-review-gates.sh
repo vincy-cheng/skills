@@ -137,8 +137,7 @@ plan = Path("skills/plan/SKILL.md").read_text()
 test = Path("skills/test/SKILL.md").read_text()
 review = Path("skills/review/SKILL.md").read_text()
 open_pr = Path("skills/open-pr/SKILL.md").read_text()
-step11 = re.search(r"^## Step 11\b(.*?)(?=^## Notes\b)", new_feature, re.M | re.S)
-closeout = step11.group(1) if step11 else ""
+closeout = Path("skills/new-feature/references/close-out.md").read_text()
 if not re.search(r"required user confirmation.{0,180}(?:missing|not obtained).{0,160}keep `merged`", closeout, re.I | re.S):
     print("closeout:missing-confirmation-can-still-mark-done")
 legacy_contract = brainstorm + plan
@@ -291,8 +290,7 @@ if '"codex_reviewer_model"' not in schema:
 paths = (
     ("brainstorm", "Model routing"),
     ("plan", "Plan review pass"),
-    ("review", "Dispatch the reviewer subagent"),
-    ("review", "Focused review"),
+    ("review", "Model routing"),
 )
 for skill, heading in paths:
     body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading)
@@ -300,6 +298,9 @@ for skill, heading in paths:
         if marker not in body:
             print(f"{skill}:{heading}:missing-{marker}")
 review = Path("skills/review/SKILL.md").read_text()
+for heading in ("Dispatch the reviewer subagent", "Focused review"):
+    if "(#model-routing)" not in section(review, heading):
+        print(f"review:{heading}:missing-routing-link")
 for heading in ("Before starting", "Standalone mode"):
     body = section(review, heading)
     if "Codex" not in body or "Claude Code" not in body:
@@ -308,7 +309,7 @@ plan_pass = section(Path("skills/plan/SKILL.md").read_text(), "Plan review pass"
 if not re.search(r"[Ss]tandalone.*Codex", plan_pass, re.S):
     print("plan:standalone-codex-resolution-missing")
 nf = Path("skills/new-feature/SKILL.md").read_text()
-if "codex_reviewer_model" not in section(nf, "Step 7"):
+if "../review/SKILL.md#model-routing" not in section(nf, "Step 7"):
     print("new-feature:step7-codex-routing-missing")
 
 readme = Path("README.md").read_text()
@@ -524,9 +525,61 @@ if not re.search(r"Step 7 sets it before invoking this skill", review_gate):
     print("review:orchestrator-delegation-not-explicit")
 if "Step 10" not in review_gate or "`pr-review`" not in review_gate or "Step 8" not in review_gate or "`doc-fix`" not in review_gate:
     print("review:step8-or-step10-exception-lost")
-step10 = section(orchestrator, "Step 10 — PR check and manual merge", "Step 11 — Close-out")
+step10 = Path("skills/new-feature/references/pr-readiness.md").read_text()
 if not re.search(r"ordinary step-7 `review` status gate", step10):
     print("review:step10-cross-reference-stale")
 PY
 )
 [ -z "$verify_gate_errs" ] && ok "step 6/7 engine gates match persisted orchestrator statuses" || bad "step 6/7 handoff contract broken:$verify_gate_errs"
+
+# shared-role-routing identity guard (#140, task 3): group-based review keeps
+# full membership, fresh contexts, frozen identity, and never mixes batches
+# across route changes. Agent docs carry the shared-route verification map.
+shared_consumer_identity_errs=$(run_embedded_python_guard <<'PY'
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import section
+from pathlib import Path
+
+for skill, heading in (
+    ("brainstorm", "Model routing"),
+    ("plan", "Plan review pass"),
+    ("review", "Model routing"),
+    ("review", "Focused review"),
+    ("review", "Step 8 documentation-evidence supplement"),
+):
+    body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading).lower()
+    label = f"{skill}:{heading.lower().replace(' ', '-')}"
+    for marker in ("review batches", "fresh", "full", "identity", "never mix"):
+        if marker not in body:
+            print(f"{label}:missing-batch-boundary:{marker.replace(' ', '-')}")
+
+review = Path("skills/review/SKILL.md").read_text()
+for heading in ("Post-PR validation", "Step 8 documentation-evidence supplement", "Focused review"):
+    body = section(review, heading).lower()
+    if "shared role routing" not in body:
+        print(f"review:{heading.lower().replace(' ', '-')}:missing-shared-route-recheck")
+    if not any(marker in body for marker in ("repository", "head", "base ref", "base sha")):
+        print(f"review:{heading.lower().replace(' ', '-')}:missing-evidence-identity")
+    if "fresh" not in body:
+        print(f"review:{heading.lower().replace(' ', '-')}:missing-fresh-context-rule")
+
+for rel in ("AGENTS.md", "docs/agents/ARCHITECTURE.md", "docs/agents/DEVOPS.md"):
+    text = Path(rel).read_text().lower()
+    for marker in ("shared role routing", "host capabilities", "saved role records"):
+        if marker not in text:
+            print(f"{rel}:missing-shared-route-guidance:{marker.replace(' ', '-')}")
+    if "codex:<model>" not in text:
+        print(f"{rel}:missing-shared-request-grammar")
+
+devops = Path("docs/agents/DEVOPS.md").read_text().lower()
+for marker in ("bash tests/check.sh", "shared", "revalidate", "literal"):
+    if marker not in devops:
+        print(f"devops:verification-missing-shared-route-check:{marker.replace(' ', '-')}")
+PY
+)
+if [ -z "$shared_consumer_identity_errs" ]; then
+  ok "Shared route consumers preserve review group identity and agent guidance"
+else
+  bad "Shared route audit identity or agent guidance missing:$shared_consumer_identity_errs"
+fi

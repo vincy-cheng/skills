@@ -338,6 +338,147 @@ else
   bad "Implementer context contract missing:$implementer_context_errs"
 fi
 
+# shared-role-routing task 1: one role request resolves on each declared host.
+# Keep the legacy reviewer exception scoped beside the literal shared opt-in.
+shared_role_routing_errs=$(run_embedded_python_guard <<'PY'
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "tests/lib")
+from sections import section
+
+text = Path("references/model-routing.md").read_text()
+batches = section(text, "Review batches")
+for marker in ("read-only native", "complete report", "coordinator saves", "verbatim", "before validation"):
+    if marker not in batches.lower():
+        print(f"native-review-report:missing:{marker}")
+routing = section(text, "Shared role routing")
+if not routing:
+    print("shared-routing:no-decision-section")
+else:
+    checks = {
+        "literal-prefix": r"literal `codex:` prefix",
+        "split-once": r"split.{0,80}first colon|first colon.{0,80}split",
+        "complex-id": r"`vendor/model:tag`",
+        "id-preserved": r"vendor/model:tag.{0,160}(?:intact|unchanged|verbatim)",
+        "invalid-ids": r"reject.{0,120}empty.{0,80}blank.{0,120}edge[- ]whitespace",
+        "host-order": r"active-host.{0,120}group.{0,240}saved.{0,160}shared.{0,160}existing host",
+        "display-overrides": r"display.{0,180}shared.{0,160}overrid.{0,80}same-role legacy",
+        "legacy-unprefixed": r"(?:without|no).{0,80}(?:prefix|`codex:`).{0,160}legacy",
+    }
+    for label, pattern in checks.items():
+        if not re.search(pattern, routing, re.I | re.S):
+            print(f"shared-routing:{label}-missing")
+
+codex = section(text, "Codex reviewer model")
+if codex:
+    if not re.search(r"legacy.{0,160}`roles`|`roles`.{0,160}legacy", codex, re.I | re.S):
+        print("shared-routing:codex-reviewer-legacy-scope-missing")
+    if "cli:codex/" not in codex:
+        print("shared-routing:codex-reviewer-explicit-cli-exception-missing")
+    if not re.search(r"literal.{0,120}codex:<model>|codex:<model>.{0,120}literal", codex, re.I | re.S):
+        print("shared-routing:codex-reviewer-shared-exception-missing")
+else:
+    print("shared-routing:no-codex-reviewer-section")
+
+caps = section(text, "Host capabilities")
+if not caps:
+    print("shared-routing:no-host-capability-section")
+else:
+    header = next((line.lower() for line in caps.splitlines() if line.lstrip().startswith("|")), "")
+    for field in ("tool", "roles", "mode", "supported ids", "mapping evidence", "isolation", "permissions"):
+        if field not in header:
+            print(f"host-capabilities:header-missing:{field}")
+    for host in ("Codex App", "Codex CLI", "Claude Code"):
+        if not re.search(rf"^\|\s*`?{re.escape(host)}`?\s*\|", caps, re.M):
+            print(f"host-capabilities:row-missing:{host}")
+    for marker, label in (
+        (r"native isolated subagents?", "codex-native-isolation"),
+        (r"built-in Codex CLI driver", "claude-codex-driver"),
+        (r"exact (?:model )?ID", "exact-id-support"),
+        (r"verified mapping.{0,80}evidence", "verified-mapping-evidence"),
+        (r"workspace-write", "write-permissions"),
+        (r"read-only", "read-only-permissions"),
+        (r"live capability check", "live-capability-check"),
+        (r"future host", "future-host-declaration"),
+        (r"ambiguous|ambiguity", "ambiguity-stop"),
+        (r"mismatch", "mismatch-stop"),
+        (r"explicit user choice", "explicit-mapping-choice"),
+    ):
+        if not re.search(marker, caps, re.I | re.S):
+            print(f"host-capabilities:{label}-missing")
+PY
+)
+if [ -z "$shared_role_routing_errs" ]; then
+  ok "Shared role requests resolve per host with scoped legacy reviewer rules"
+else
+  bad "Shared role routing contract missing:$shared_role_routing_errs"
+fi
+
+# shared-role-routing task 1 docs: publish one cross-host example and keep
+# bootstrap's generated defaults and existing mixed configurations intact.
+shared_role_docs_errs=$(run_embedded_python_guard <<'PY'
+import json
+import re
+from pathlib import Path
+
+readme = Path("README.md").read_text()
+readme_configs = []
+for block in re.findall(r"```json\s*(.*?)```", readme, re.S):
+    try:
+        readme_configs.append(json.loads(block))
+    except json.JSONDecodeError:
+        continue
+shared_example = any(
+    isinstance(config, dict) and isinstance(config.get("roles"), dict)
+    and set(config["roles"]) == {"implementer", "tester", "reviewer"}
+    and all(
+        isinstance(value, str) and value.startswith("codex:") and len(value) > len("codex:")
+        for value in config["roles"].values()
+    )
+    for config in readme_configs
+)
+if not shared_example:
+    print("readme:no-shared-three-role-example")
+if "references/model-routing.md#shared-role-routing" not in readme:
+    print("readme:no-shared-routing-link")
+if not re.search(r"built-in Codex CLI driver", readme, re.I):
+    print("readme:no-claude-codex-driver-mapping")
+if not re.search(r"Codex.{0,180}ignore.{0,160}cli:codex/", readme, re.I | re.S):
+    print("readme:no-codex-legacy-reviewer-exception")
+if not re.search(r"mixed.{0,220}unprefixed|unprefixed.{0,220}mixed", readme, re.I | re.S):
+    print("readme:no-mixed-role-example")
+
+bootstrap_text = Path("skills/bootstrap/SKILL.md").read_text()
+branch_config = re.search(r"^### 3\. Branch config\n(.*?)(?=^### |\Z)", bootstrap_text, re.M | re.S)
+bootstrap = branch_config[1] if branch_config else ""
+if not re.search(r"preserve.{0,240}`?roles`?.{0,240}codex:", bootstrap, re.I | re.S):
+    print("bootstrap:shared-roles-not-preserved")
+if "references/model-routing.md" not in bootstrap or "Shared role routing" not in bootstrap:
+    print("bootstrap:no-shared-routing-pointer")
+if not re.search(r"mixed.{0,200}(?:legacy|unprefixed)|(?:legacy|unprefixed).{0,200}mixed", bootstrap, re.I | re.S):
+    print("bootstrap:no-mixed-config-guidance")
+default_block = re.search(r"```json\s*(.*?)```", bootstrap_text, re.S)
+if not default_block:
+    print("bootstrap:no-default-config-example")
+else:
+    try:
+        default_config = json.loads(default_block.group(1))
+    except json.JSONDecodeError:
+        print("bootstrap:invalid-default-config-example")
+    else:
+        expected_roles = {"implementer": "inline", "tester": "session", "reviewer": "session"}
+        if default_config.get("roles") != expected_roles:
+            print("bootstrap:generated-default-roles-changed")
+PY
+)
+if [ -z "$shared_role_docs_errs" ]; then
+  ok "Shared role docs show cross-host and mixed use without changing defaults"
+else
+  bad "Shared role docs contract missing:$shared_role_docs_errs"
+fi
+
 # multi-model-reviewers task 1: shared reviewer-list and batch contract.
 reviewer_batch_errs=$(python3 -B - <<'PY'
 import re
@@ -417,9 +558,13 @@ PY
 )
 [ -z "$reviewer_docs_errs" ] && ok "reviewer config example and bootstrap preservation are documented" || bad "reviewer docs contract missing:$reviewer_docs_errs"
 
-# External role entry points share the custom dispatch contract without routing native reviewers through it.
+# Custom CLI details are lazy-loaded from the adapter reference only after a
+# configured external route is selected. The routing reference keeps the route
+# decision, built-in CLI flow, reviewer batch rules, and a stop-before-identity
+# pointer without duplicating the adapter attempt/review procedures.
 if custom_dispatch_errs=$(python3 -B - <<'PY'
 from pathlib import Path
+import re
 import sys
 sys.path.insert(0, "tests/lib")
 from sections import section
@@ -436,17 +581,48 @@ sites = (
 )
 for skill, heading in sites:
     body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading)
-    if "#custom-cli-dispatch" not in body:
-        print(f"{skill}:{heading}:missing-custom-dispatch-pointer")
+    if "../../references/custom-cli-adapters.md#custom-cli-dispatch" not in body:
+        print(f"{skill}:{heading}:missing-adapter-dispatch-pointer")
+    if "references/model-routing.md#custom-cli-dispatch" in body:
+        print(f"{skill}:{heading}:still-points-custom-dispatch-at-routing")
 
 routing = Path("references/model-routing.md").read_text()
-custom = section(routing, "Custom CLI dispatch")
+adapter = Path("references/custom-cli-adapters.md").read_text()
+if "custom-cli-adapters.md#custom-cli-dispatch" not in routing:
+    print("routing:no-lazy-adapter-pointer")
+if not any(term in routing for term in ("before the first identity", "before any identity", "before any permission", "identity or permission")):
+    print("routing:no-load-before-identity-rule")
+for fragment in ("authorize-stage", "bind-driver", "finalize --intent", "write_paths", "post_baseline"):
+    if fragment in routing:
+        print(f"routing:custom-detail-still-present:{fragment}")
+custom = section(adapter, "Custom CLI dispatch")
+if not custom:
+    print("adapter:no-custom-cli-dispatch-section")
 for fragment in ("Python 3", "macOS", "Claude Code", "native Codex", "one-shot",
                  "bind-driver", "release-driver", "finalize --intent", "checkpoint"):
     if fragment not in custom:
         print(f"custom-dispatch:missing:{fragment}")
+if not section(adapter, "Durable custom CLI attempt interface"):
+    print("adapter:no-durable-attempt-section")
+if "### Review a custom implementer result" not in adapter:
+    print("adapter:no-review-section")
+if not section(adapter, "Custom review batches"):
+    print("adapter:no-custom-review-batches-section")
 if "codex exec --model" not in section(routing, "Thin-driver flow"):
     print("built-in-dispatch:missing-original-command")
+
+local_config = section(adapter, "Local configuration")
+for fragment, label in (
+    ("python3 scripts/custom-cli-adapter.py resolve --config PATH --lane LANE", "adapter:missing-resolver-command"),
+    ("first slash", "adapter:missing-exact-model-splitting"),
+    ("no-custom-adapter", "adapter:missing-inactive-route-behavior"),
+    ("invalid active custom route", "adapter:missing-invalid-selection-behavior"),
+    ("private probe receipt", "adapter:missing-private-receipt"),
+):
+    if fragment not in local_config:
+        print(label)
+if not re.search(r"missing or unreadable.{0,120}stop.{0,120}selected route", routing, re.I | re.S):
+    print("routing:missing-adapter-stop-behavior")
 
 task_loop = section(Path("skills/execute-tasks/SKILL.md").read_text(), "Subagent dispatch")
 report_step = task_loop.partition("\n4. **Handle the report:**")[2].partition("\n5. **Review the task yourself**")[0]
@@ -456,9 +632,11 @@ if not any(all(fragment in line for fragment in ("For a custom adapter", "`needs
 if not any("For other subagent lanes" in line and "one diagnostic recovery" in line
            for line in report_step.splitlines()):
     print("custom-implementer:diagnostic-recovery-not-scoped-to-other-lanes")
+if "../../references/custom-cli-adapters.md#durable-custom-cli-attempt-interface" not in report_step:
+    print("custom-implementer:durable-attempt-pointer-not-at-adapter")
 review_step = task_loop.partition("\n5. **Review the task yourself**")[2].partition("\n6. **Commit**")[0]
-if "For a custom adapter" not in review_step or "#review-a-custom-implementer-result" not in review_step:
-    print("custom-implementer:missing-pre-commit-review-pointer")
+if "For a custom adapter" not in review_step or "../../references/custom-cli-adapters.md#review-a-custom-implementer-result" not in review_step:
+    print("custom-implementer:missing-adapter-pre-commit-review-pointer")
 if not any("For other subagent lanes" in line and "git diff <BASE>..HEAD" in line
            for line in review_step.splitlines()):
     print("custom-implementer:committed-range-not-scoped-to-other-lanes")
@@ -467,21 +645,129 @@ feature_execute = section(Path("skills/new-feature/SKILL.md").read_text(), "Step
 if "committing each task through the selected route" not in feature_execute:
     print("custom-implementer:orchestrator-ignores-commit-procedure")
 
-custom_review = custom.partition("\n### Review a custom implementer result\n")[2]
+custom_review = adapter.partition("### Review a custom implementer result\n")[2]
 for fragment in ("write_paths", "post_baseline", "index_entry", "git --no-pager --no-replace-objects cat-file blob",
                  "new files", "before writing the finalization intent"):
     if fragment not in custom_review:
         print(f"custom-implementer:missing-review-evidence:{fragment}")
+
+custom_batches = section(adapter, "Custom review batches")
+for fragment in ("identity_sha256", "claim --expected-identity", "identify --expected-identity", "changed identity", "whole incomplete round"):
+    if fragment not in custom_batches:
+        print(f"custom-review-batch:missing:{fragment}")
 PY
 ); then
-  [ -z "$custom_dispatch_errs" ] && ok "external CLI role sites use the shared custom dispatch contract" || bad "custom dispatch contract missing:$custom_dispatch_errs"
+  [ -z "$custom_dispatch_errs" ] && ok "custom CLI details lazy-load from the adapter reference and stop before identity checks" || bad "custom CLI split contract missing:$custom_dispatch_errs"
 else
-  bad "custom dispatch contract check could not run:$custom_dispatch_errs"
+  bad "custom CLI split contract check could not run:$custom_dispatch_errs"
 fi
+
 
 # Custom CLI adapter subprocess contracts.
 if python3 -B -m unittest discover -s tests -p test_custom_cli_adapter.py; then
   ok "custom CLI adapter subprocess tests pass"
 else
   bad "custom CLI adapter subprocess tests failed"
+fi
+
+# shared-role-routing consumers (#140, task 3): every dispatch site must
+# resolve shared requests through the shared procedure, announce config-only
+# reviewer selections, revalidate on each attempt, and preserve literal CLI
+# argument boundaries. Short tokens only; do not freeze prose sentences.
+shared_consumer_errs=$(run_embedded_python_guard <<'PY'
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import section
+from pathlib import Path
+
+routing = Path("references/model-routing.md").read_text()
+for heading in ("Shared role routing", "Host capabilities", "Saved role records"):
+    if not section(routing, heading):
+        print(f"routing:missing-shared-section:{heading.lower().replace(' ', '-')}")
+for marker in ("before every dispatch and retry", "requested ID", "original rejection",
+               "correction", "allowlist", "example options list", "literal CLI argument",
+               "Never change provider, mode, or model silently"):
+    if marker.lower() not in routing.lower():
+        print(f"routing:missing-shared-rule:{marker.lower().replace(' ', '-')}")
+
+agents = Path("AGENTS.md").read_text().lower()
+for marker in ("revalidat", "before every dispatch and retry", "requested ID", "original reason",
+               "corrective action", "allowlist", "example options", "literal argument",
+               "shell expansion", "never substitute"):
+    if marker.lower() not in agents:
+        print(f"agent-guidance:missing-shared-rule:{marker.lower().replace(' ', '-')}")
+
+sites = (
+    ("brainstorm", "Model routing", False),
+    ("plan", "Plan review pass", False),
+    ("execute-tasks", "Model routing", True),
+    ("test", "Model routing", True),
+    ("review", "Model routing", True),
+    ("review", "Post-PR validation", True),
+    ("review", "Step 8 documentation-evidence supplement", True),
+    ("review", "Focused review", True),
+)
+for skill, heading, uses_saved in sites:
+    body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading)
+    label = f"{skill}:{heading.lower().replace(' ', '-')}"
+    if not body:
+        print(f"{label}:section-missing")
+        continue
+    for marker in ("Shared role routing", "Host capabilities"):
+        if marker not in body:
+            print(f"{label}:missing-{marker.lower().replace(' ', '-')}")
+    if uses_saved and "Saved role records" not in body:
+        print(f"{label}:missing-saved-role-records")
+    for marker in ("before every dispatch and retry", "without substitution"):
+        if marker not in body.lower():
+            print(f"{label}:missing-shared-route-rule:{marker.replace(' ', '-')}")
+
+for skill, heading in (
+    ("execute-tasks", "Model routing"),
+    ("test", "Dispatch the tester subagent"),
+    ("review", "Dispatch the reviewer subagent"),
+):
+    body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading).lower()
+    for marker in ("one literal argument", "without shell expansion"):
+        if marker not in body:
+            print(f"{skill}:missing-cli-literal-boundary:{marker.replace(' ', '-')}")
+
+for skill in ("brainstorm", "plan"):
+    text = Path(f"skills/{skill}/SKILL.md").read_text()
+    heading = "Model routing" if skill == "brainstorm" else "Plan review pass"
+    body = section(text, heading).lower()
+    for marker in ("config-only", "announce", "before dispatch", "without a new prompt", "no saved"):
+        if marker not in body:
+            print(f"{skill}:config-only-route-missing:{marker.replace(' ', '-')}")
+
+review_before = section(Path("skills/review/SKILL.md").read_text(), "Before starting").lower()
+for marker in ("ignore", "literal shared", "codex:<model>"):
+    if marker not in review_before:
+        print(f"review:before-starting-legacy-exclusion-missing-shared-exception:{marker.replace(' ', '-')}")
+
+review_routing = section(Path("skills/review/SKILL.md").read_text(), "Model routing")
+if "#saved-role-records" not in review_routing or "unlisted" not in review_routing:
+    print("review:missing-unlisted-role-resume-rule")
+
+standalone_sites = (
+    ("execute-tasks", "Choose a mode"),
+    ("test", "Standalone mode"),
+    ("review", "Standalone mode"),
+)
+for skill, heading in standalone_sites:
+    body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading).lower()
+    for marker in ("codex:<model>", "shared role routing", "before asking", "prefill"):
+        if marker not in body:
+            print(f"{skill}:standalone-shared-ask-missing:{marker.replace(' ', '-')}")
+
+worker_loop = section(Path("skills/execute-tasks/SKILL.md").read_text(), "Subagent dispatch").lower()
+for marker in ("same worker", "follow-up", "shared", "report", "commit"):
+    if marker not in worker_loop:
+        print(f"execute-tasks:shared-worker-context-boundary-missing:{marker}")
+PY
+)
+if [ -z "$shared_consumer_errs" ]; then
+  ok "Shared role routing reaches every consumer with central safeguards and literal CLI boundaries"
+else
+  bad "Shared role routing consumer contract missing:$shared_consumer_errs"
 fi

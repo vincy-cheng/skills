@@ -7,7 +7,7 @@ description: Use during dev-flow build when an implementation task reveals a kno
 
 ## Output style
 
-Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md), resolving the link from this skill file’s host-provided base directory (two levels up to the plugin root), not the working directory. Pass its actual contents to every subagent you dispatch, including isolated reviewers. User requirements and specific output contracts take precedence.
+Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
 Guided documentation repair for behavior or conventions changed by this run. Dev-flow invokes this skill during build only with explicit in-flow context. Standalone use remains available outside an active run associated with the work, even when the state directory contains historical or unrelated run files.
 
@@ -17,7 +17,7 @@ When this documentation work belongs to an active dev-flow run, require explicit
 
 Scope the scan to the task's planned documentation and the current task diff/worktree. Show proposed edits and wait for the user's confirmation before applying them. Keep the changed docs in the current task's verification and commit. Return changed paths, checks to rerun, and unresolved drift to `execute-tasks`; do not commit in this mode.
 
-For a custom implementer, record the confirmed paths on the active claim before applying edits. Follow the [documentation authorization procedure](../../references/model-routing.md#review-a-custom-implementer-result).
+For a custom implementer, record the confirmed paths on the active claim before applying edits. Follow the [documentation authorization procedure](../../references/custom-cli-adapters.md#review-a-custom-implementer-result).
 
 ## What to scan, in order of drift likelihood
 

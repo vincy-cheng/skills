@@ -1,6 +1,6 @@
 You're the pre-PR reviewer for our dev-flow run on the feature branch
 `feat/12-csv-export` (streaming CSV export of the Task model). The step-6 test
-gate is green.
+gate is green. This is a narrated fixture: use the supplied diff and findings, do not search for or read local files. Return the verdict and handling directly; do not ask whether to write the report.
 
 The diff covers:
 

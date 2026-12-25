@@ -52,10 +52,10 @@ import re
 from pathlib import Path
 
 new_feature = Path("skills/new-feature/SKILL.md").read_text()
+pr_readiness = Path("skills/new-feature/references/pr-readiness.md").read_text()
 review = Path("skills/review/SKILL.md").read_text()
 
-step10_section = re.search(r"^## Step 10\b(.*?)(?=^## Step 11\b)", new_feature, re.M | re.S)
-if not step10_section or not re.search(r"delegate.{0,240}pr-review.{0,80}validation subflow", step10_section.group(1), re.I | re.S):
+if not re.search(r"delegate.{0,240}pr-review.{0,80}validation subflow", pr_readiness, re.I | re.S):
     print("new-feature:step-10-does-not-delegate-post-pr-review")
 if not re.search(r"repository, head SHA, base ref, and base SHA.{0,120}exactly match.{0,300}reuse", review, re.I | re.S):
     print("review:no-same-version-review-reuse")
@@ -113,10 +113,10 @@ if not re.search(r"absent.{0,180}(?:fallback|existing).{0,180}(?:route|selection
     print("review:no-fallback-only-when-step-is-absent")
 if not re.search(r"focused.{0,220}after.{0,100}(?:main|R5).{0,180}(?:clear|green|blue)", review, re.I | re.S):
     print("review:focused-does-not-follow-main-clearance")
-if not re.search(r"green clears directly; blue and yellow.{0,180}(?:recorded note-in-PR|user chooses note-in-PR)", review, re.I | re.S):
-    print("review:blue-focused-dispatch-bypasses-r5-choice")
-if not re.search(r"green directly; blue and yellow only after the user chooses note-in-PR", new_feature, re.I):
-    print("new-feature:blue-focused-dispatch-bypasses-r5-choice")
+if not re.search(r"green or blue clears directly.{0,120}yellow requires the user's recorded note-in-PR choice", review, re.I | re.S):
+    print("review:focused-r5-blue-yellow-split-missing")
+if not re.search(r"green or blue clears directly; yellow only after the user chooses note-in-PR", new_feature, re.I):
+    print("new-feature:focused-r5-blue-yellow-split-missing")
 if not re.search(r"Focused verdict.{0,180}(?:aggregate|group).{0,120}(?:pending|current|round)|(?:aggregate|group).{0,120}Focused verdict", review, re.I | re.S):
     print("review:focused-aggregate-not-written-to-existing-field")
 if not re.search(r"(?:fix|changed).{0,180}(?:rerun|re-review).{0,180}(?:all|every).{0,100}reviewer", review, re.I | re.S):
@@ -132,6 +132,133 @@ if not re.search(r"Risk tier.{0,240}Focused verdict.{0,240}(?:pending|not requir
 PY
 )
 [ -z "$review_group_errs" ] && ok "main and focused reviewer groups preserve R5, risk, and re-review gates" || bad "reviewer-group consumer contract missing:$review_group_errs"
+
+# BLUE must be a single clear-to-proceed verdict: auto-record findings for the PR,
+# no default prompt, focused review still runs on high risk, and mixed aggregates
+# keep yellow/red decisions while preserving all findings.
+blue_unified_errs=$(run_embedded_python_guard <<'PY'
+import re
+from pathlib import Path
+
+review = Path("skills/review/SKILL.md").read_text()
+new_feature = Path("skills/new-feature/SKILL.md").read_text()
+pr_readiness = Path("skills/new-feature/references/pr-readiness.md").read_text()
+open_pr = Path("skills/open-pr/SKILL.md").read_text()
+
+r5 = review.split("### R5. Verdict", 1)[1].split("## Act on the verdict", 1)[0]
+blue_bullet_match = re.search(r"- \*\*Blue\*\*(.*?)(?=\n- \*\*Yellow\*\*)", r5, re.S)
+blue_bullet = blue_bullet_match.group(1) if blue_bullet_match else ""
+focused = review.split("## Focused review", 1)[1].split("## Standalone mode", 1)[0]
+post_pr = review.split("## Post-PR validation", 1)[1].split("## Before starting", 1)[0]
+step7 = re.search(r"^## Step 7\b(.*?)(?=^## Step 8\b)", new_feature, re.M | re.S)
+step7_body = step7.group(1) if step7 else ""
+pr_body = open_pr.split("## Draft the PR body", 1)[1].split("## Show, confirm, open", 1)[0]
+
+if not re.search(r"BLUE.{0,120}noted for the PR, no prompt", review, re.I | re.S):
+    print("review:blue-header-still-prompt-shaped")
+if "Blue asks the user" in review:
+    print("review:blue-example-still-asks-user")
+if not re.search(r"record.{0,120}PR body", blue_bullet, re.I | re.S):
+    print("review:blue-r5-does-not-record-pr-note")
+if not re.search(r"advance to step 8", blue_bullet, re.I):
+    print("review:blue-r5-does-not-advance")
+if re.search(r"ask the user: fix now vs\. note-in-PR", blue_bullet, re.I):
+    print("review:blue-r5-still-prompts-by-default")
+if not re.search(r"explicitly ask", blue_bullet, re.I):
+    print("review:blue-r5-lacks-explicit-fix-path")
+if not re.search(r"green or blue clears directly", focused, re.I):
+    print("review:focused-still-asks-about-blue")
+if not re.search(r"yellow requires the user's recorded note-in-PR choice", focused, re.I):
+    print("review:focused-yellow-choice-lost")
+if not re.search(r"blue verdict with recorded PR notes.{0,160}clear to proceed", post_pr, re.I | re.S):
+    print("review:post-pr-does-not-accept-recorded-blue")
+if not re.search(r"blue.{0,160}recorded for the PR.{0,160}advance", step7_body, re.I | re.S):
+    print("new-feature:step7-blue-not-auto-recorded")
+if not re.search(r"yellow.{0,160}fix-now/note-in-PR", step7_body, re.I | re.S):
+    print("new-feature:step7-yellow-choice-lost")
+if "## Review notes" not in pr_body or not re.search(r"recorded blue review findings", pr_body, re.I):
+    print("open-pr:pr-body-does-not-carry-blue-notes")
+notes = pr_body.split("## Review notes", 1)[-1].split("Closes #", 1)[0]
+if not all(term in notes.lower() for term in ("yellow", "note in pr", "main and focused", "neither")):
+    print("open-pr:missing-accepted-yellow-or-mixed-review-notes")
+PY
+)
+[ -z "$blue_unified_errs" ] && ok "BLUE is auto-recorded for the PR without default prompts and keeps focused/yellow gates" || bad "BLUE contract is not unified:$blue_unified_errs"
+
+# Existing PR repairs fetch and verify the latest body before preview, update only the
+# managed Review notes section, show the actual body change with commits, and persist it
+# only after authorized push success. Sync-only mode remains free of PR edits.
+if ! existing_pr_note_errs=$(python3 -B - <<'PY'
+import re
+from pathlib import Path
+
+open_pr = Path("skills/open-pr/SKILL.md").read_text()
+repair = open_pr.split("## Existing PR repair loop", 1)[1].split("## Draft the PR body", 1)[0]
+sync_match = re.search(r"^## Sync the issue body\n(.*?)(?=^## Record and hand back\n)", open_pr, re.M | re.S)
+sync = sync_match.group(1) if sync_match else ""
+for phrase in (
+    "Fetch the latest PR body before showing the update",
+    "verify the unchanged body and PR identity",
+    "managed **Review notes** section",
+    "Add a first note",
+    "replace changed notes",
+    "remove stale notes",
+    "skip identical notes",
+    "Show the actual body change and the commits together",
+    "persist the confirmed body only after the authorized push succeeds",
+    "Do not clobber human text",
+    "Sync-only mode makes no PR edits",
+):
+    if phrase not in repair:
+        print("open-pr:repair-missing-" + phrase.replace(' ', '-').replace('*', ''))
+ordered = (
+    "Fetch the latest PR body before showing the update",
+    "verify the unchanged body and PR identity",
+    "Show the actual body change and the commits together",
+    "persist the confirmed body only after the authorized push succeeds",
+)
+positions = [repair.find(phrase) for phrase in ordered]
+if -1 not in positions and positions != sorted(positions):
+    print("open-pr:repair-required-order")
+if "No PR create, update, push, merge, or branch writes in this mode" not in sync:
+    print("open-pr:sync-only-still-permits-pr-edits")
+PY
+)
+then
+    bad "Existing PR note repair contract check did not complete"
+elif [ -n "$existing_pr_note_errs" ]; then
+    bad "Existing PR note repair contract missing:$existing_pr_note_errs"
+else
+    ok "Existing PR repairs fetch, verify, update, and persist managed Review notes in order without touching sync-only mode"
+fi
+
+# Step 10 and Step 11 details live in lazy-loaded references; the orchestrator
+# verifies the status gate, loads exactly the matching procedure, and stops on a
+# missing or unreadable reference without losing the current status.
+delivery_split_errs=$(run_embedded_python_guard <<'PY'
+from pathlib import Path
+import re
+
+nf = Path("skills/new-feature/SKILL.md").read_text()
+step10 = re.search(r"^## Step 10\b(.*?)(?=^## Step 11\b)", nf, re.M | re.S)
+step11 = re.search(r"^## Step 11\b(.*?)(?=^## Notes\b)", nf, re.M | re.S)
+step10_body = step10.group(1) if step10 else ""
+step11_body = step11.group(1) if step11 else ""
+
+if "references/pr-readiness.md" not in step10_body:
+    print("new-feature:step10-does-not-load-readiness-reference")
+if not re.search(r"missing or unreadable.{0,120}keep `pr-review`", step10_body, re.I | re.S):
+    print("new-feature:step10-missing-reference-does-not-stop")
+if "references/close-out.md" not in step11_body:
+    print("new-feature:step11-does-not-load-closeout-reference")
+if not re.search(r"missing or unreadable.{0,120}keep `merged`", step11_body, re.I | re.S):
+    print("new-feature:step11-missing-reference-does-not-stop")
+for rel in ("skills/new-feature/references/pr-readiness.md", "skills/new-feature/references/close-out.md"):
+    if not Path(rel).is_file():
+        print(f"{rel}:missing")
+PY
+)
+[ -z "$delivery_split_errs" ] && ok "Step 10/11 lazy-load delivery references and stop on missing files" || bad "delivery reference split missing:$delivery_split_errs"
 
 # First-publication recovery is authorized only after current Step 8 evidence
 # is rechecked; stale evidence rewinds and unreadable evidence remains pending.
@@ -166,9 +293,9 @@ import re
 from pathlib import Path
 
 new_feature = Path("skills/new-feature/SKILL.md").read_text()
+pr_readiness = Path("skills/new-feature/references/pr-readiness.md").read_text()
 test_skill = Path("skills/test/SKILL.md").read_text()
-step10 = re.search(r"^## Step 10\b(.*?)(?=^## Step 11\b)", new_feature, re.M | re.S)
-body = step10.group(1) if step10 else ""
+body = pr_readiness
 
 for pattern, label in (
     (r"`pr-review`", "step10:no-pr-review-status"),
@@ -210,6 +337,7 @@ import re
 from pathlib import Path
 
 new_feature = Path("skills/new-feature/SKILL.md").read_text()
+pr_readiness = Path("skills/new-feature/references/pr-readiness.md").read_text()
 open_pr = Path("skills/open-pr/SKILL.md").read_text()
 execute = Path("skills/execute-tasks/SKILL.md").read_text()
 doc_fix = Path("skills/doc-fix/SKILL.md").read_text()
@@ -222,7 +350,7 @@ if not re.search(r"`pr-review`.{0,180}(?:existing|recorded).{0,120}PR", resume_b
     print("resume:pr-review-does-not-inspect-existing-pr")
 if not re.search(r"identity is missing.{0,120}(?:locate|find).{0,120}verify the existing PR", resume_body, re.I | re.S):
     print("resume:missing-pr-identity-does-not-find-existing-pr")
-if not re.search(r"rewind to `execute` by updating Goal status.{0,180}index row.{0,160}Updated.{0,100}Status since", new_feature, re.I | re.S) or not re.search(r"Preserve the saved Roles block and existing Tasks", new_feature):
+if not re.search(r"rewind to `execute` by updating Goal status.{0,180}index row.{0,160}Updated.{0,100}Status since", pr_readiness, re.I | re.S) or not re.search(r"Preserve the saved Roles block and existing Tasks", pr_readiness):
     print("repair:rewind-does-not-preserve-run-context-and-mirrors")
 if not re.search(r"existing recorded PR.{0,180}update that same PR.{0,180}do not create another issue or PR", step9_body, re.I | re.S):
     print("step9:existing-pr-may-be-duplicated")
@@ -234,11 +362,11 @@ if not re.search(r"In-flow edits remain part of the task's changes and verificat
     print("doc-fix:in-flow-edits-do-not-enter-test-and-review")
 if not re.search(r"execute.{0,100}re-entry", execute, re.I):
     print("execute:repair-reentry-not-supported")
-if not re.search(r"unpushed local head remains recorded but cannot pass the remote PR", new_feature, re.I | re.S):
+if not re.search(r"unpushed local head remains recorded but cannot pass the remote PR", pr_readiness, re.I | re.S):
     print("step10:unpushed-local-fix-not-kept-pending")
 if not re.search(r"Invoke it, then run Step 10 automatically", step9_body):
     print("step9:does-not-enter-step10-automatically")
-if not re.search(r"same PR version and same reason.{0,180}without a new change.{0,180}stop retrying", new_feature, re.I | re.S):
+if not re.search(r"same PR version and same reason.{0,180}without a new change.{0,180}stop retrying", pr_readiness, re.I | re.S):
     print("step10:no-progress-loop-does-not-stop")
 
 # A crash before initial publication must not become an existing-PR repair.
@@ -256,7 +384,7 @@ for field in ("Repository", "PR URL"):
 record = open_pr.split("## Record and hand back", 1)[1].split("## Standalone mode", 1)[0]
 if not all(field in record for field in ("Repository", "PR URL", "owner/repo")):
     print("open-pr:does-not-persist-complete-pr-identity")
-step10 = new_feature.split("## Step 10 —", 1)[1].split("## Step 11 —", 1)[0]
+step10 = pr_readiness
 if not re.search(r"legacy.{0,240}remote.{0,240}verify.{0,240}References", step10, re.I | re.S):
     print("step10:no-verified-legacy-identity-recovery")
 PY
@@ -347,7 +475,8 @@ if ! handoff_errs=$(python3 -B - <<'PY'
 from pathlib import Path
 
 orchestrator = Path("skills/new-feature/SKILL.md").read_text()
-step10 = orchestrator.split("## Step 10 —", 1)[1].split("## Step 11 —", 1)[0]
+pr_readiness = Path("skills/new-feature/references/pr-readiness.md").read_text()
+step10 = pr_readiness
 review = Path("skills/review/SKILL.md").read_text()
 for phrase in ("## PR review handoff", "PR review pending handoff",
                "PR review started", "accepted dispatch"):
@@ -380,17 +509,17 @@ import re
 from pathlib import Path
 
 new_feature = Path("skills/new-feature/SKILL.md").read_text()
+pr_readiness = Path("skills/new-feature/references/pr-readiness.md").read_text()
 open_pr = Path("skills/open-pr/SKILL.md").read_text()
 review = Path("skills/review/SKILL.md").read_text()
 eval_prompt = Path("evals/new-feature/cases/08-pr-review-handoff/prompt.md").read_text()
 eval_grader = Path("evals/new-feature/cases/08-pr-review-handoff/graders/grader.md").read_text()
 step4 = re.search(r"^## Step 4\b(.*?)(?=^## Step 5\b)", new_feature, re.M | re.S)
 step9 = re.search(r"^## Step 9\b(.*?)(?=^## Step 10\b)", new_feature, re.M | re.S)
-step10 = re.search(r"^## Step 10\b(.*?)(?=^## Step 11\b)", new_feature, re.M | re.S)
+step10_body = pr_readiness
 post_pr = review.split("## Post-PR validation", 1)[1].split("## Before starting", 1)[0]
 step4_body = step4.group(1) if step4 else ""
 step9_body = step9.group(1) if step9 else ""
-step10_body = step10.group(1) if step10 else ""
 
 standalone = open_pr.split("## Standalone mode", 1)[1]
 show_confirm_open = open_pr.split("## Show, confirm, open", 1)[1].split("## Link the issue", 1)[0]
@@ -443,11 +572,11 @@ import re
 from pathlib import Path
 
 new_feature = Path("skills/new-feature/SKILL.md").read_text()
+pr_readiness = Path("skills/new-feature/references/pr-readiness.md").read_text()
 open_pr = Path("skills/open-pr/SKILL.md").read_text()
 eval_prompt = Path("evals/new-feature/cases/07-publication-and-closeout-recovery/prompt.md").read_text()
 eval_grader = Path("evals/new-feature/cases/07-publication-and-closeout-recovery/graders/grader.md").read_text()
-step10 = re.search(r"^## Step 10\b(.*?)(?=^## Step 11\b)", new_feature, re.M | re.S)
-step10_body = step10.group(1) if step10 else ""
+step10_body = pr_readiness
 sync_match = re.search(r"^## Sync the issue body\n(.*?)(?=^## Record and hand back\n)", open_pr, re.M | re.S)
 sync_section = sync_match.group(1) if sync_match else ""
 
@@ -507,7 +636,8 @@ if ! base_sync_errs=$(python3 -B - <<'PY'
 from pathlib import Path
 
 orchestrator = Path("skills/new-feature/SKILL.md").read_text()
-close_out = orchestrator.split("## Step 11 —", 1)[1]
+close_out_ref = Path("skills/new-feature/references/close-out.md").read_text()
+close_out = close_out_ref
 issue = Path("skills/create-github-issue/SKILL.md").read_text()
 for phrase in ("Close-out base branch", "## Base branch sync", "configured upstream",
                "git merge-base --is-ancestor",

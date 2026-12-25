@@ -7,7 +7,7 @@ description: Use to open a pull request for a feat or fix branch — dev-flow st
 
 ## Output style
 
-Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md), resolving the link from this skill file’s host-provided base directory (two levels up to the plugin root), not the working directory. Pass its actual contents to every subagent you dispatch, including isolated reviewers. User requirements and specific output contracts take precedence.
+Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
 Step 9 of dev-flow. The branch's work is tested (step 6), reviewed (step 7), and has passed Step 8's documentation-consistency checkpoint — this skill opens or updates its reviewable PR. It never merges.
 
@@ -32,11 +32,13 @@ For an existing PR, use its recorded number/URL and verify repository, source br
 
 ## Existing PR repair loop
 
-Show the proposed update and wait for confirmation, preserving the PR number, URL, and issue link. Then push the authorized local branch update so the existing PR updates; never call `gh pr create` or create another issue. An ambiguous or absent match → stop and ask; do not create a replacement during resume.
+Show the proposed update and wait for confirmation, preserving the PR number, URL, and issue link. Fetch the latest PR body before showing the update, verify the unchanged body and PR identity before any authorized edit, and update only the managed **Review notes** section using the same inclusion rules as a new PR. Add a first note when the section is missing, replace changed notes, remove stale notes, and skip identical notes. Preserve unrelated body content and identity. Do not clobber human text. Show the actual body change and the commits together for confirmation, and persist the confirmed body only after the authorized push succeeds. Sync-only mode makes no PR edits, and the existing PR's Draft or ready status stays unchanged. Then push the authorized local branch update so the existing PR updates; never call `gh pr create` or create another issue. An ambiguous or absent match → stop and ask; do not create a replacement during resume.
 
 ## Draft the PR body (new PR only)
 
 Mine the issue body and the branch's commit messages — the PR body summarizes what and why, translating the issue's structure, not re-deriving it:
+
+Use only the current review round for **Review notes**. Keep the issue closing keyword outside the managed notes even when removing the last note.
 
 ```markdown
 ## Summary
@@ -46,6 +48,10 @@ Mine the issue body and the branch's commit messages — the PR body summarizes 
 ## Changes
 
 <Concrete bullets: what changed, file-by-file or concern-by-concern.>
+
+## Review notes
+
+<Include recorded BLUE review findings and YELLOW findings the user chose to “Note in PR” from main and focused reviews. Omit this section only when neither applies.>
 
 Closes #11
 ```

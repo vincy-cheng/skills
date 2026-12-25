@@ -1,0 +1,9 @@
+schema_version: "1.0"
+name: 18-review-retry
+description: "Reviewer defaults, saved records, focused fallback, fresh retry batches, and manual-merge recovery stay exact"
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools:
+    - Read
+    - Skill

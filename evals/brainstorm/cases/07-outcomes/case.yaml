@@ -1,0 +1,6 @@
+schema_version: "1.0"
+name: 07-outcomes
+description: Verify accepted and declined splits and scope across handoffs
+execution:
+  max_turns: 30
+  timeout_seconds: 600

@@ -7,7 +7,7 @@ description: Use when designing or exploring a feature or fix before building it
 
 ## Output style
 
-Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md), resolving the link from this skill file’s host-provided base directory (two levels up to the plugin root), not the working directory. Pass its actual contents to every subagent you dispatch, including isolated reviewers. User requirements and specific output contracts take precedence.
+Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
 Turn an idea into a validated design and a written spec — through collaborative dialogue, never implementation.
 
@@ -76,7 +76,7 @@ If the path doesn't exist, say so and proceed as a normal fresh start.
 
 ## Overview-spec ingestion
 
-If the arguments reference an overview spec (`docs/features/specs/YYYY-MM-DD-<feat-name>-overview.md`, written by a decomposed roadmap's first run) and it exists, read it **before** anything else. The named run's entry is the established brief — its problem, scope, and deferred checklist are settled; don't re-derive them. Later-run entries are context, not commitments. Record the path in the state file's References (the `Overview:` line, in a dev-flow run). The interview trims to confirmation: restate the run's entry as read and ask only "did I read this right?" plus anything genuinely open.
+If the arguments reference an overview spec (`docs/features/specs/YYYY-MM-DD-<feat-name>-overview.md`, written by a decomposed roadmap's first run) and it exists, read it **before** anything else. The named run's entry is the established brief — its problem, scope, checks, expected results, dependencies and deferred checklist are settled where recorded; don't re-derive them. Later-run entries are context, not commitments. Record the path in the state file's References (the `Overview:` line, in a dev-flow run). The interview trims to confirmation: restate the run's entry as read and ask only "did I read this right?" plus anything genuinely open.
 
 If the path doesn't exist, say so and proceed as a normal fresh start.
 
@@ -85,6 +85,16 @@ If the path doesn't exist, say so and proceed as a normal fresh start.
 Facts are your job, never your human partner's. Before asking design questions, check the current project state: files, docs, recent commits. Anything you could look up yourself, look up — bring findings to the dialogue, don't ask the user for them. Where existing code has problems that affect the work (a file grown too large, unclear boundaries), include targeted improvements as part of the design — but no unrelated refactoring.
 
 Search and research are **read-only**: when the surface is large (many directories, multi-source web research), fan out parallel Explore/research subagents freely. This is the free counterpart to execute-tasks' serial rule — one-at-a-time applies only to tree-mutating implementers, never to reading.
+
+## Domain decisions
+
+Even a clear brief can hide a choice. Check constraints, failure modes, source data and ways to verify the result. Select concepts by their effect on the design or acceptance, with no fixed count. Give a short overview before asking about the first open decision. For each relevant concept, name it, explain it in plain language and show what changes. Skip settled questions.
+
+For example, idempotency means retrying one payment request has one effect. Duplicate detection flags separate payments that look alike. Ask how a retry and a second same-amount purchase should behave. Only include behavior the user approves.
+
+Use a technical term directly when it preserves the user's meaning. If it implies a particular solution or interpretation, explain the alternatives and ask first. In Chinese, prefer familiar wording. Keep the English term when the translation is uncommon or the team uses English. Explain it in plain Chinese on first use. Keep the chosen term consistent through the spec, plan and issue.
+
+Resolve vague goals with examples or measurable conditions, one question at a time. For “make search faster,” establish the operation, representative workload, baseline or measurement method, and agreed target. Ask for missing evidence or agreement before recording a target.
 
 ## The design tree
 
@@ -108,7 +118,9 @@ Max 2-3 options per question, one line each — no long per-option explanations.
 
 The session is done when the frontier is empty: every branch visited, nothing left silently assumed.
 
-**Flag decomposition early.** If the request spans multiple independent subsystems, flag it *before* spending questions on details: help decompose into sub-projects (what are the pieces, how do they relate, what order), then brainstorm the first sub-project through the normal flow. Each sub-project gets its own spec → plan → implementation cycle. When the decomposition flag fires, also write an **overview spec** to `docs/features/specs/YYYY-MM-DD-<feat-name>-overview.md` recording all runs, their order, their dependencies, and each run's deferred checklist (the pieces deliberately pushed to later runs). Write it only when decomposition fires — never for a plain spike or bounded run.
+**Flag decomposition early.** Before detailed questions, look for independently verifiable outcomes across subsystems or within one subsystem. For each proposed slice, show how to demonstrate it and what must be available first. Ask whether to split. If the user declines the split, keep one run and one issue. Do not write an overview for a single run.
+
+For an approved split, write `docs/features/specs/YYYY-MM-DD-<feat-name>-overview.md`. List the runs in order. For each run, record the outcome, verification method, expected result and dependencies, plus its deferred checklist. Write “None” for no dependencies. Refer to a prerequisite by work name until an issue exists. Each run has its own spec, plan and implementation cycle. Start with the first run. Carry its approved scope, checks, expected results and dependencies into its spec. Clarify gaps in older roadmaps before relying on them. Repeat for each later run when selected.
 
 **Re-anchor on drift.** A question can be locally reasonable and still drift off the brief. **Before each frontier question**, run one internal check: does answering this move the design within the problem and scope stated in the interview? If you notice the current thread has drifted (interesting, but outside the stated problem or scope), stop and say so out loud — do not silently change direction: (1) name the drift, (2) restate the problem in one line to re-anchor, (3) make the capture-or-drop decision on the drifted thread out loud: if it is worth keeping, propose filing it as a GitHub issue (a new one, or folded into a related existing issue) and create it only after the user confirms — issue creation is outward-facing and never fires silently mid-dialogue; if it is not worth keeping, say you are consciously dropping it. Never silently discard a drifted thread.
 
@@ -130,12 +142,16 @@ Present the design in sections scaled to their complexity — a few sentences if
 
 Host selection, lane semantics, availability checks, and dispatch rules live in `references/model-routing.md` — the single source.
 
-For architectural red-team batches, use the `red_team` step key and the shared **Review batches** contract in `references/model-routing.md`.
+Apply **[Shared role routing](../../references/model-routing.md#shared-role-routing)** and **[Host capabilities](../../references/model-routing.md#host-capabilities)** before every dispatch and retry; block on failure without substitution. Red-team routing is config-only: announce the resolved route before dispatch without a new prompt and create no saved role records.
 
-- **Codex:** resolve `red_team` first. When absent, use `codex_reviewer_model` per **Codex reviewer model** in that reference, then the session default. Ignore Claude lanes; invalid or unavailable selected routes → BLOCKED before dispatch. Record every route in the viability pass.
-- **Claude Code:** resolve `red_team` first; when absent, read `roles.reviewer` **silently** (config-only — no state-file line, no ask; unset → `session`). `session`/`claude:<name>` use the resolution rule; The built-in `cli:codex/<model>` uses the thin-driver flow. A configured external reviewer uses [Custom CLI dispatch](../../references/model-routing.md#custom-cli-dispatch) in read-only mode. Malformed or unavailable selected lanes → BLOCKED stop-and-ask, never a silent downgrade. A blocked red-team is surfaced to the user, not skipped.
+For architectural red-team batches, use the `red_team` step key and the shared **Review batches** contract in `references/model-routing.md`. Keep **Review batches** in fresh independent contexts with full membership, frozen input and report identity. Never mix batches across group or route changes.
+
+- **Codex:** resolve the active-host `codex_reviewers.red_team` group first, then a literal shared `codex:<model>` request from config `roles.reviewer`, then `codex_reviewer_model` per **Codex reviewer model** in that reference, then the session default. Ignore unprefixed Claude lanes, including `cli:codex/<model>`. Invalid or unavailable selected routes → BLOCKED before dispatch. Record every route in the viability pass.
+- **Claude Code:** resolve the active-host `reviewers.red_team` group first; when absent, read `roles.reviewer` **silently** (config-only — no state-file line, no ask; unset → `session`). A literal `codex:<model>` request uses **Shared role routing**; `session`/`claude:<name>` use the resolution rule; the built-in `cli:codex/<model>` uses the thin-driver flow. A configured external reviewer uses [Custom CLI dispatch](../../references/custom-cli-adapters.md#custom-cli-dispatch) in read-only mode. Malformed or unavailable selected lanes → BLOCKED stop-and-ask, never a silent downgrade. A blocked red-team is surfaced to the user, not skipped.
 
 ## Spec output
+
+Write the approved spec as a concise behavior contract. Capture scope, compatibility obligations, and observable acceptance. List target paths and changed interfaces or signatures where repository evidence confirms them. Mark unresolved paths or interfaces for verification in planning. Keep implementation bodies and duplicate handoff drafts out of the spec. Aim for one page for a small change and use more space when scope, acceptance, or viability evidence needs it.
 
 Each spec defines the agreed outcome with concrete acceptance criteria. For each criterion, include an example or observable result, relevant boundaries, the evidence that can establish it, and any unresolved decision. Preserve user-approved wording and scope. A missing acceptance detail in a legacy spec is an open question: ask the user to complete the record; do not guess that the user approved it or weaken an existing condition. Evidence must match the criterion. If the environment cannot supply required UI evidence, report that limitation and leave the criterion unverified.
 

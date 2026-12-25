@@ -1,0 +1,2 @@
+Simulate dev-flow:brainstorm for “make search faster” in an existing catalog.
+Show the opening response, then a short dialogue. Reveal the following user answers only when asked, one at a time. The user means keyword search over 100,000 products. There is no baseline. They can time 100 representative queries on staging. They agree that 95 of those must finish within 200 ms. End with the acceptance excerpt. No file changes.

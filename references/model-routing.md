@@ -1,10 +1,11 @@
 # Model routing — role-level lanes for dev-flow subagent dispatch
 
 Single source of truth for dev-flow's model routing: lane semantics, config schema, availability checks, the thin-driver flow, the sandbox map, commit ownership, and the error contract. Every dispatching skill (`execute-tasks`, `test`, `review`, the plan skill's plan review pass, and the brainstorm viability red-team) points here and never re-derives lane semantics from its own text.
+Selected configured custom CLI routes load [Custom CLI adapters](custom-cli-adapters.md#custom-cli-dispatch) before the first identity or permission check. That file owns the attempt, dispatch, result review, and custom reviewer identity details. Native and built-in CLI routes do not read custom adapter details.
 
-Before composing any native or CLI dispatch brief, load `references/output-style.md` from the plugin root and include its actual contents in the brief. Isolated reviewers and drivers must receive the reference directly; they cannot rely on parent context. Preserve each role's existing report contract and required evidence.
+Before composing a new native or CLI dispatch brief, load `references/output-style.md` from the plugin root and include its actual contents in the brief. Reuse an already delivered copy only while delivery, context, and version are still certain; if any changed, was lost, or is unclear, reload and pass it again. Isolated reviewers and drivers must receive the reference directly; they cannot rely on parent context. Preserve each role's existing report contract and required evidence.
 
-Roles: **implementer** (execute-tasks step 5, one per task), **tester** (test step 6), **reviewer** (brainstorm red-team, plan review, and step-7 main and focused review). Select the host before interpreting routing settings: Codex reviewers follow **Codex reviewer model** (`codex_reviewer_model`) and Codex native implementation follows **Codex implementer model** (`codex_implementer_model`) below; Claude Code uses the lanes below. Tester routing is unchanged.
+Roles: **implementer** (execute-tasks step 5, one per task), **tester** (test step 6), **reviewer** (brainstorm red-team, plan review, and step-7 main and focused review). Select the host and resolve literal `codex:<model>` requests through **Shared role routing** below. Otherwise, Codex reviewers follow **Codex reviewer model** (`codex_reviewer_model`) and Codex native implementation follows **Codex implementer model** (`codex_implementer_model`) below; Claude Code uses the lanes below. Codex native testing follows **Codex tester model** (`codex_tester_model`).
 
 ## Isolated brief boundary
 
@@ -26,6 +27,14 @@ Keep full logs and findings in the role’s local report. Keep the transport ret
 
 Evidence reuse requires the same evidence type and the required producer, plus the complete evidence tuple: repository, HEAD SHA, Base ref, Base SHA, report path, and relevant working-tree state. Implementation evidence and tester evidence remain separate. Revalidate when code, requirements, or evidence identity changes. Stop instead of advancing on stale evidence, a relevant uncommitted path, a missing report, an unavailable reference, or a failed dispatch.
 
+## Harness usage diagnosis
+
+Use this checklist on demand when model usage is higher than expected. Preserve the active run's saved routes and evidence. Run diagnostic prompts in separate sessions and keep credentials and raw prompts out of shared findings.
+
+1. Inspect the harness or provider request log for retry, summarization or context compaction, and background-work events. Record timestamps, request counts and IDs, and input, cached input, and output tokens where exposed. Mark unavailable measurements as unknown.
+2. In the same harness, fix the provider, exact model, and prompt (`Reply with OK only.`). Change one setting between A and B, such as tool definitions or MCP availability. If settings have to change together, record the group and leave the effect of each setting unresolved.
+3. Per setting, run three prompts in three fresh sessions, then three turns in one new session. Compare fresh-session request counts and input tokens across settings, then compare how counts and tokens change across turns. Match extra requests to logged events before attributing a cause. Treat the sample as diagnostic and leave the cause unresolved when only a quota balance is available. A different client or web app uses a different baseline.
+
 ## While delegated work runs
 
 Use the host's completion notification or a blocking wait for pending workers. Prefer one wait for the pending set when the host supports it. If a timeout is required, use the longest practical host-supported interval for the expected work. A timeout alone does not establish progress or failure. On an unchanged timeout, continue the blocking wait without rereading the worktree, sending a status request, or dispatching a replacement. Check the worktree and reports when a worker finishes, requests help, or reaches a task checkpoint.
@@ -36,7 +45,7 @@ Within a task, use focused checks during edits and run the required broader chec
 
 ## Lanes
 
-A lane value pins where a role's work executes. Four values:
+A lane value pins where a role's work executes. A literal `codex:<model>` value is a shared role request, not a lane; resolve it through **Shared role routing**. Values without that prefix retain these four legacy lane values:
 
 | Value | Meaning | Dispatch shape |
 |-------|---------|----------------|
@@ -45,110 +54,8 @@ A lane value pins where a role's work executes. Four values:
 | `claude:<name>` | claude lane on a named model — `<name>` is any name the session's model picker shows (`sonnet`-family names, gateway names like `github/gpt-5.4`, `github/claude-haiku-4.5-high`). | Agent tool via the resolution rule |
 | `cli:<tool>/<model>` | an external CLI's exact model ID. Built-in `codex` is native; configured custom tools use the adapter contract below. | thin-driver flow |
 
-Custom CLI tools can be configured in `.dev-flow/config.json` under `cli_adapters`. The resolver command is `python3 scripts/custom-cli-adapter.py resolve --config PATH --lane LANE`. For example:
+Configured custom `cli:<tool>/<model>` lanes resolve through `.dev-flow/config.json` under `cli_adapters`. After selecting that route, load [Custom CLI adapters](custom-cli-adapters.md#custom-cli-dispatch) before the first identity or permission check and follow it exactly. If the adapter file is missing or unreadable, stop and keep the selected route. Inactive routes, including `cli:codex/<model>`, do not read custom config. The built-in Codex driver keeps its original route. `codex` is reserved; a same-name config entry cannot override it.
 
-```json
-{
-  "cli_adapters": {
-    "local": "/absolute/path/to/agent-cli"
-  }
-}
-```
-
-For `cli:local/vendor/model/v2`, the resolver returns the canonical executable path, its SHA-256 digest, adapter name, and exact model ID `vendor/model/v2`. It splits the lane at the first slash and passes values as structured arguments; it does not evaluate a command string. Each configured value must be an absolute executable path, and only the selected entry is checked. Inactive lanes, including `cli:codex/<model>`, return `no-custom-adapter` without reading custom config. The built-in Codex driver keeps its original route. An invalid active custom route exits nonzero, reports the original route, and tells the user to correct `cli_adapters`. Missing config, invalid JSON or schema, an unknown adapter, and an invalid executable all block the route. `codex` is reserved; a same-name config entry cannot override it.
-
-The bridge invokes the executable in two stages, `probe` and `run`. Both use the role's enforced mode and exact selected model. The wrapper returns backend metadata through a separate pipe, and `run` must match a private probe receipt that pins the executable and effective non-secret settings. The driver blocks when it cannot verify the OS sandbox, the observed model, the permission mode, the settings identity, or the backend exit status. It keeps launcher credentials out of evidence and uses only declared environment names. See [Custom CLI adapters](custom-cli-adapters.md) for the schema-v1 metadata contract, wrapper example, permissions, and gateway connection guidance.
-
-## Durable custom CLI attempt interface
-
-The coordinator claims one role work item before launch. This captures the repository head and the exact authorized write paths, including each path's absence or content, Git index entry, and status. Use the saved route on every resume:
-
-```sh
-python3 scripts/custom-cli-adapter.py claim \
-  --config REPO/.dev-flow/config.json --repo REPO \
-  --role implementer --work-item TASK-ID \
-  --lane 'cli:adapter/exact-model-id' --write-path REPO/TASK-FILE
-```
-
-The command creates a per-work-item lock under `docs/features/.routing/locks/`, the current claim at `docs/features/.routing/claims/<role>/<work-item>.json`, and a private attempt directory at `docs/features/.routing/attempts/<claim-id>/`. It captures Git HEAD and each exact write path's presence, content digest, index entry, and status under the lock. A live or pending claim blocks another claim for the same role and work item. Retry a terminal `failed` claim only after the user authorizes it and the write scope is reconciled. Use `claim --retry-claim CLAIM-ID` with the same work item and route. If a failed Docker run saved changed files, inspect the private recovery manifest and the files it lists. After reconciliation, also pass `--reconciled-recovery SHA256` with the manifest digest recorded in the failed claim. Other terminal dispositions stop that work item. Reviewer claims omit `--write-path`; implementation and test claims list every exact writable task path.
-
-Each probe and run stage gets a separate, single-use authorization. Authorize the stage before starting its `driver` process:
-
-```sh
-python3 scripts/custom-cli-adapter.py authorize-stage \
-  --repo REPO --role implementer --work-item TASK-ID \
-  --claim-id CLAIM-ID --stage probe
-```
-
-Start the driver with the same claim, route, settings, role, sandbox, report, receipt, and write paths. Create a private `dev-flow-report-*` directory inside the attempt for the role output. `--stage` selects the fixed `probe` or `run` operation. A run also takes `--brief`. The driver prints a waiting record with its process ID on stderr, then waits at the launch barrier. The coordinator must persist that handle before it binds and releases the driver:
-
-```sh
-python3 scripts/custom-cli-adapter.py driver \
-  --config REPO/.dev-flow/config.json --lane 'cli:adapter/exact-model-id' \
-  --repo REPO --role implementer --sandbox workspace-write \
-  --report ATTEMPT-DIR/dev-flow-report-worker/worker-report.md \
-  --receipt ATTEMPT-DIR/probe-receipt.json \
-  --claim-id CLAIM-ID --work-item TASK-ID --stage probe \
-  --authorization-id AUTH-ID --write-path REPO/TASK-FILE
-```
-
-```sh
-python3 scripts/custom-cli-adapter.py bind-driver \
-  --repo REPO --role implementer --work-item TASK-ID \
-  --claim-id CLAIM-ID --stage probe --authorization-id AUTH-ID --handle PID
-python3 scripts/custom-cli-adapter.py release-driver \
-  --repo REPO --role implementer --work-item TASK-ID \
-  --claim-id CLAIM-ID --stage probe --authorization-id AUTH-ID --handle PID
-```
-
-The driver consumes its authorization under the work-item lock before it starts the adapter. It records the native process identity and verified single-process policy after launch, or records the container and local engine identities before starting that container. Direct `probe` and `run` calls fail. The driver checks that HEAD, route, executable and configuration, role, repository, and exact write scope still match the claim. It checks each file's content, absence, Git index entry, and status before launch. Probe must leave that scope unchanged before the coordinator authorizes `run`. A successful run records the authorized write scope and the actual report identity. Report or baseline validation failure still leaves terminal failure evidence when the driver can verify execution has ended. A consumed or stale authorization cannot start another wrapper.
-
-On interruption, use the original stage authorization to try `settle-stage`. A native stage requires the recorded single-process policy and confirmed absence of its driver and adapter. A container stage requires the recorded engine, container and an absent driver. The controller stops the exact recorded container if it is running. If the driver ended before starting it, the controller removes that unstarted container. It verifies the result before settlement. A write-enabled Docker run keeps its private staging while completion is pending. Settlement preserves its changed authorized files before it records a retryable failure. Missing or unverifiable isolation evidence leaves the claim pending.
-
-```sh
-python3 scripts/custom-cli-adapter.py settle-stage \
-  --repo REPO --role implementer --work-item TASK-ID \
-  --claim-id CLAIM-ID --stage run --authorization-id AUTH-ID
-```
-
-After the coordinator reviews the role report and outcome, write `finalization-intent.json` in the attempt directory. Schema v1 includes `claim_id`, `role`, `work_item`, `route`, `repo`, `expected_head`, `outcome`, `report` (`source`, `sha256`), `checkpoint` (`path`, `expected_sha256`, `content`, or null for standalone work), and `commit` (`enabled`, `message`, `paths`, with `path` and `sha256` for each entry). For a completed run with a validated report, use `accepted`, `worker_failed`, `needs_context`, or `rejected` according to the role's judgment. Use `failed` for a launch, transport, permission, identity, or evidence failure. A controller diagnostic in the attempt directory can supply the report for `failed`. Only an accepted implementer result can enable a commit. A checkpoint path must identify an existing workflow state file under `docs/features/.feature-states/`. Commit paths must match their reviewed content digests and have a clean claim baseline or a verified coordinator documentation authorization.
-
-Apply or resume that same intent with one command:
-
-```sh
-python3 scripts/custom-cli-adapter.py finalize --intent ATTEMPT-DIR/finalization-intent.json
-```
-
-The command takes the work-item lock and verifies the report and expected checkpoint before recording pending intent. All worker outcomes require a completed run with the same report and current write-scope evidence. Under the same lock, it cancels any unused stage authorization, commits only the exact approved task paths when authorized, promotes the report, updates the workflow checkpoint, and records a terminal disposition. It builds the commit from the verified Git entries and preserves unrelated staged changes. It verifies the reviewed working-tree bytes and executable bit. Before staging, it records the expected Git entry for each approved path, including the Git mode and blob identity after content normalization. Both the index and committed tree must match those entries. Resuming the same intent recovers a matching commit or checkpoint without another launch or commit. If the observed effects do not match the intent, the claim remains pending.
-
-`session` is the claude lane's unpinned shorthand, not a separate lane. Tester/reviewer are separate picks — pre-filled identically at the combined ask, each line independently overridable by the user in that same turn.
-
-## Custom CLI dispatch
-
-Resolve the active host and role route first. Follow **Thin-driver flow** for `cli:codex/<model>`. For a selected `cli:<tool>/<model>` with a different tool name, use [Durable custom CLI attempt interface](#durable-custom-cli-attempt-interface).
-
-| Host | Roles that can select a custom route |
-|------|--------------------------------------|
-| Claude Code | Implementer, tester, and reviewers for red-team, plan, main, focused, and the Step 8 documentation supplement |
-| Codex | Implementer and tester. Reviewer selection stays native Codex. |
-
-Use a fresh isolated driver for the selected host. On Claude Code, use the session driver. On Codex, use a session-default native driver. The driver carries the role's verbatim report contract and the shared output style. Confirm the host can start a local process, read its waiting record, and let the coordinator bind and release that same process. A custom implementer is one-shot. Reject a saved `shared` context before launching and retain the user's pick.
-
-1. Resolve the helper at `scripts/custom-cli-adapter.py` relative to the installed plugin root. Use a compatible Python 3 interpreter. Verify the configured execution boundary before dispatch. The default native runtime uses macOS `sandbox-exec` and denies process creation. An adapter that needs subprocesses can opt into the [pinned Docker runtime](custom-cli-adapters.md#execution-isolation). If the host cannot establish its configured boundary, report the original blocker and keep the gate pending.
-2. Pin the repository, role, saved route, current options and exact write paths. Give each task, gate attempt, or review member its own stable work item. Use the target checkout's ignored routing directory. Reuse its current claim on resume. Create a new one only when its prior disposition permits it.
-3. Run the probe and role stages through the helper. For each stage, capture the waiting driver handle, use `bind-driver` to persist it, then use `release-driver`. Wait for the same process to finish. Keep the sandbox and scope fixed. Implementers get their authorized task files and report. Testers get the assigned report and any explicitly authorized workspace files. Reviewers return the full report on stdout, which the helper saves verbatim. Pass each role-required local spec, plan, or frozen review input as a separate `driver --input-path` on the run stage. Refer to those files by their repository-relative paths in the brief so both runtimes can open them.
-4. The coordinator applies the role's existing judgment to the report. For an implementer, [review the pending task changes](#review-a-custom-implementer-result) before supplying the approved intent. Only an authorized implementer intent may commit. Use `finalize --intent` for first publication and interrupted recovery. For an in-flow run, supply the existing state file and the approved checkpoint content. The orchestrator still owns Goal status changes and index mirroring. For a standalone role with no state file, use a null checkpoint. Read the terminal disposition and use its accepted report as the source for the role's established report destination. Reuse a matching destination. Preserve a conflicting report for reconciliation.
-5. Preserve the selected route, evidence and changed files on failure. A missing tool, permission, exact model match or valid report blocks the selected route without fallback. Try `settle-stage` for an interrupted consumed launch with recorded process identity. Only an explicitly authorized and reconciled `failed` disposition allows a new attempt of the same work item and route. A completed worker's failure, context request, or rejection stops that work item.
-
-### Review a custom implementer result
-
-Before finalization, use the active claim and completed run to review the authorized working-tree changes. The helper disables Git replacement refs when it records the claim and verifies the commit.
-
-1. Verify HEAD equals the claim's `head_sha`. Match each authorized path in the claim's `write_paths` with its `stages.run.post_baseline` entry. Compare file presence, content digest and executable mode. Confirm the live files match the run evidence and each `index_entry` still matches the claim.
-2. Read each changed file directly. For a previously tracked file, compare it with the blob recorded in its baseline `committed_entry`. Read that exact blob with `git --no-pager --no-replace-objects cat-file blob <object-id>`. Read authorized new files in full. Review executable-mode changes even when the file bytes match.
-3. Apply the task's review criteria before writing the finalization intent. List only the exact reviewed paths and digests in the commit intent. Use paths that were clean at claim time or use the coordinator documentation authorization below. If the evidence differs from the live checkout or the result cannot be reviewed, keep acceptance pending and reconcile it. If the task review rejects a completed result, finalize it as `rejected` under the one-shot contract.
-
-If the in-flow documentation review finds an edit, keep the same claim. After the user confirms the proposed edits and before applying them, run `authorize-documentation --repo REPO --work-item TASK-ID --claim-id CLAIM-ID --path DOC-PATH` through the helper. Repeat `--path` for each confirmed file. For paths outside the worker's scope, the helper requires a clean baseline at authorization. For paths in scope, it requires the recorded worker result. Apply and verify the confirmed edits, then include their exact paths and reviewed SHA-256 digests in the same commit intent. The authorization belongs to the coordinator and does not extend the worker's permissions.
 
 ## Resolution rule (`claude:<name>`)
 
@@ -171,23 +78,81 @@ Optional settings in `.dev-flow/config.json` (per-repo, gitignored, per-machine 
     "reviewer": "cli:codex/gpt-5.3-codex"
   },
   "codex_reviewer_model": "<available-native-model>",
-  "codex_implementer_model": "<available-native-model>"
+  "codex_implementer_model": "<available-native-model>",
+  "codex_tester_model": "<available-native-model>"
 }
 ```
 
 - `codex_reviewer_model` is an optional top-level string for Codex reviewers only. Replace the example placeholder with the exact requested model name, or omit the key for the session default. See **Codex reviewer model** below.
 - `codex_implementer_model` is an optional top-level string for Codex native implementation subagents only. Its validation, saved-choice grammar, and dispatch rules are in **Codex implementer model** below.
-- On Claude Code, each `roles` key maps a role to a lane value from `## Lanes`; the remaining lane rules in this section apply to that host.
+- `codex_tester_model` is an optional top-level string for Codex native test subagents. See **Codex tester model** below.
+- Each `roles` key accepts either a shared request with the literal `codex:` prefix or a legacy lane value from `## Lanes`. Select the host first. Shared requests follow **Shared role routing**; unprefixed values keep the existing host and lane rules.
 - Omitted role → that role behaves exactly as before (implementer: the current default flow; tester: session; `reviewer`: session for all three judgment roles it feeds — step-7 review per the step-5 ask; brainstorm red-team and the plan review pass pinned to `session` directly).
 - The whole `roles` key omitted → zero-change default.
 - A **malformed** value (unknown role, unknown lane syntax, empty) is NOT unset — it is a BLOCKED stop-and-ask per `## Error contract`.
 - Config is the long-term default; per-run picks live in the state file's Roles block. No per-task overrides in v1.
 
+## Shared role routing
+
+A role opts in only through its literal `codex:` prefix. Split the value at the first colon only. The request is the remaining text verbatim. Keep slashes and later colons intact; `vendor/model:tag` remains unchanged, and `codex:vendor/model:tag` requests it exactly. Reject an empty, blank, or edge-whitespace ID before dispatch. Do not trim, normalize, translate, or guess an alias. A value without the literal prefix keeps legacy handling for that role, including `inline`, `session`, `claude:<name>`, supported explicit CLI choices, and configured custom adapters. On Codex, unprefixed reviewer lanes remain ignored, including `cli:codex/<model>`; only a literal `codex:<model>` request opts that reviewer into shared routing.
+
+Select the active host first, then resolve each role independently in this order:
+
+1. The active host's configured per-step reviewer group, for that reviewer step only. Existing group validation and full-batch rules still apply.
+2. An applicable saved run selection, including an explicit override away from a configured default.
+3. A literal `codex:<model>` shared request for that role.
+4. The existing host source, such as a legacy lane, `codex_reviewer_model`, `codex_implementer_model`, `codex_tester_model`, or the session default.
+
+The active-host step group is first, then saved selection, shared request, and existing host source. Keep inactive-host rules and generated defaults unchanged. A shared winner supersedes a conflicting legacy model default only for its own role. Show both values and the selected source at the existing confirmation point: display the shared winner and the overridden same-role legacy value. Apply the same order on resume, retry, and repair without rewriting configuration.
+
+One `roles` object can request all three roles once for every declared host:
+
+```json
+{
+  "roles": {
+    "implementer": "codex:vendor/worker:latest",
+    "tester": "codex:vendor/tester:tag",
+    "reviewer": "codex:vendor/reviewer:tag"
+  }
+}
+```
+
+The active host maps each request to the exact worker, tester, and reviewer below. Adding a host declaration does not change this object. Mixed configurations are valid: a `codex:` request uses shared routing for that role while an unprefixed sibling keeps its legacy host rules.
+
+## Host capabilities
+
+Each host declares its shared-routing capability. A declaration records the execution tool, supported roles, execution mode, exact supported IDs or verified mapping evidence, required isolation, and required permissions.
+
+| Host | Tool | Roles | Mode | Supported IDs or verified mapping evidence | Isolation | Permissions |
+|------|------|-------|------|--------------------------------------------|-----------|-------------|
+| `Codex App` | Native isolated subagent tool | implementer, tester, reviewer | native subagent | Pass the exact requested ID as the native `model` string; a differing ID requires verified mapping evidence from the host or an explicit user choice | Fresh isolated context (`fork_turns: "none"` where exposed) with independent reviewer context | Implementer and tester `workspace-write`; reviewer `read-only`; tool allowlist or schema restrictions remain authoritative |
+| `Codex CLI` | Native isolated subagent tool | implementer, tester, reviewer | native subagent | Pass the exact requested ID as the native `model` string; a differing ID requires verified mapping evidence from the host or an explicit user choice | Fresh isolated context (`fork_turns: "none"` where exposed) with independent reviewer context | Implementer and tester `workspace-write`; reviewer `read-only`; tool allowlist or schema restrictions remain authoritative |
+| `Claude Code` | Built-in Codex CLI driver (`codex exec --model <id>`) | implementer, tester, reviewer | thin-driver built-in Codex CLI | Pass the exact requested ID as one literal CLI argument; a differing ID requires verified mapping evidence from the host or an explicit user choice | Isolated one-shot driver and external reviewer context | Implementer and tester `workspace-write`; reviewer `read-only`; verify Bash availability, Codex authentication, sandbox support, and enforced restrictions |
+
+Treat this table as a declaration, not proof of current availability. Require a live capability check before every dispatch and retry: the tool must exist, the role must be supported, the exact ID must be accepted or its verified mapping must match, and the required isolation and permissions must be available. An enforced allowlist or schema remains authoritative; an example options list does not exclude a model. If the host uses a different ID, stop unless a verified mapping with source evidence or an explicit user choice resolves it.
+
+A future host must add a declaration with the same fields: tool, roles, mode, supported IDs or verified mapping evidence, isolation, and permissions. Keep its shared routing blocked until the live check verifies every selected role. No eligible route, ambiguity, mismatch, missing capability, or rejected mapping blocks before dispatch. Report the role, requested ID, missing capability or original rejection, and correction. Never change provider, mode, or model silently.
+
+## Saved role records
+
+At Step 5 confirmation, show each role's requested value and resolved tool, active host, host mode, resolved ID or applicable marker, every overridden default, applicable per-step reviewer groups, and Implementer context. Allow independent changes to the requested roles, models, and context in one confirmation. Resolve the confirmed choices through **Shared role routing** and **Host capabilities**; do not add another confirmation for each role or step group.
+
+Save the confirmed choices in two state fields together with the Roles block and existing model/context fields: a **Saved role record list** and one **Saved role records** entry for each listed role. Include every confirmed shared `codex:` selection and every explicit override away from a configured shared default, including a legacy lane or explicit CLI. Omit both fields when no role needs a record.
+
+- The list names exact lowercase roles (`implementer`, `tester`, `reviewer`), once each.
+- Each record uses one line per listed role: `- **<role>:** Host: <host>; Request: <confirmed selection>; Mode: <resolved host mode>; Resolved ID: <exact ID or marker>; Mapping evidence: <evidence or _(none)_>`.
+- `Host` is the active host label from **Host capabilities**. `Request` is the confirmed role selection verbatim. `Mode` is the resolved host execution mode. `Resolved ID` is the exact executed model ID, or `_(session default)_` only when the mode uses the session default. Any mode that pins a model requires an exact nonblank ID. For an inline record, use `_(not used — inline)_` and set **Implementer context** to `not-used`. Keep `_(not used — cli)_` in the Codex implementer or tester model field when an explicit CLI route leaves that native setting unused. `Mapping evidence` records the verified source evidence or explicit user mapping choice when the resolved ID differs from a requested shared ID; otherwise use `_(none)_`.
+- Keep the Roles block, Codex implementer model, Codex tester model, and Implementer context fields consistent with the records. Preserve the existing session-default and unused markers where those fields apply. An inline override stays inline across later config edits; a newly added shared default cannot replace it.
+
+Validate the list and records before every dispatch, retry, and repair. If neither field is present, use legacy rules for every role. If either field is present, require exact agreement between the list and records. Block records inconsistent with the Roles block or existing model/context fields, as well as missing, extra, duplicate, or orphan entries, including records without a list; a listed role with no record; a record missing any of the five fields; a role outside `implementer`, `tester`, or `reviewer`; or a pinned mode without an exact ID. A missing listed reviewer record must block before dispatch, even if config provides a new default. Preserve the saved choices on every block and do not rewrite them.
+
+A saved record keeps its confirmed choice over later config edits. An unlisted role keeps its legacy host rules, even when config later gains a shared default for that role. Per-step reviewer groups retain their configured precedence for their step. Resume, retry, and repair reuse the saved choices without rewriting configuration. An incompatible host change occurs when the active host cannot execute the recorded role, mode, and resolved ID, or when it would require a different mode or an unverified different ID; block without changing the saved record.
+
 ## Codex reviewer model
 
-On Codex, ignore the `roles` table and state-file lane values when selecting reviewer models, even if those Claude lane values are malformed. On Claude Code, ignore `codex_reviewer_model` and keep the existing reviewer lane and external CLI behavior. The dev-flow Roles-presence gate still applies; this rule changes model selection, not the step-5 ask.
+On Codex, ignore legacy `roles` and state-file reviewer lanes when selecting reviewer models, even if those Claude lane values are malformed. This includes explicit `cli:codex/<model>` values. Only a literal shared request `codex:<model>` selected under **Shared role routing** authorizes shared reviewer routing on Codex. On Claude Code, ignore `codex_reviewer_model` and keep the existing reviewer lane and explicit CLI behavior. The dev-flow Roles-presence gate still applies; this rule changes model selection, not the step-5 ask.
 
-For a step without a `codex_reviewers` override, before every fresh reviewer dispatch, including re-review, resolve this setting for brainstorm red-team, plan review, and step-7 main and focused review. A configured per-step list takes precedence as described in **Per-step reviewer groups**. Standalone Codex review and plan review use the same config read, without a Claude lane ask.
+For a step without a higher-precedence active-host `codex_reviewers` group, saved selection, or shared `codex:<model>` request, before every fresh reviewer dispatch, including re-review, resolve this setting for brainstorm red-team, plan review, and step-7 main and focused review. A configured per-step list takes precedence as described in **Per-step reviewer groups**. Standalone Codex review and plan review use the same config read, without a Claude lane ask.
 
 1. Read `.dev-flow/config.json` from the target repo. A missing file or absent key means the session default: omit the native `model` argument. An existing unreadable file, malformed JSON, or a non-object top level is invalid config, not an absent setting.
 2. A present `codex_reviewer_model` must be a nonempty string. Reject empty or whitespace-only strings, null, boolean, number, array, and object values. Apply **Native model validation** below; do not trim, translate, or guess model aliases.
@@ -218,7 +183,7 @@ Optional `codex_reviewers` and `reviewers` objects in `.dev-flow/config.json` ma
 }
 ```
 
-The supported step keys are `red_team`, `plan_review`, `main_review`, and `focused_review`. Select the host before reading these objects: Codex uses `codex_reviewers` and ignores `reviewers`; Claude Code uses `reviewers` and ignores `codex_reviewers`. A configured list overrides that step's prior reviewer selection. An absent step follows its existing host and step source, including state-file picks and standalone asks. On Codex, legacy fallback remains `codex_reviewer_model`, then the session default. On Claude Code, preserve the existing lane syntax and state/config/standalone precedence. An unavailable legacy choice does not block a valid active-host override. Implementer and tester routing are unchanged.
+The supported step keys are `red_team`, `plan_review`, `main_review`, and `focused_review`. Select the host before reading these objects: Codex uses `codex_reviewers` and ignores `reviewers`; Claude Code uses `reviewers` and ignores `codex_reviewers`. A configured list overrides that step's prior reviewer selection. An absent step follows its existing host and step source, including state-file picks and standalone asks, except where **Shared role routing** gives a higher-precedence saved selection or literal `codex:<model>` request. On Codex, legacy fallback remains `codex_reviewer_model`, then the session default. On Claude Code, preserve the existing lane syntax and state/config/standalone precedence. An unavailable legacy choice does not block a valid active-host override. Inactive host rules stay unchanged. Legacy implementer and tester lanes keep their host behavior; shared `codex:` requests resolve through **Host capabilities**.
 
 Validate the active-host object before routing. It must be an object with only recognized step keys; each present value must be a nonempty array of valid, nonblank strings with no exact duplicate entries. Empty arrays never skip a required review. Reject malformed JSON, unreadable config, wrong value types, blank strings, duplicate routes, unknown keys, and invalid lanes. Ignore malformed inactive-host reviewer settings. Validate every selected route before dispatch begins, then check availability again before each queued dispatch. Keep exact native model names and apply **Native model validation** and the existing Claude lane resolution rules. An authoritative native restriction, unavailable lane/model, failed dispatch, or missing report blocks without a fallback vote.
 
@@ -228,11 +193,9 @@ A review batch is the complete resolved route list for one step and round. Befor
 
 Each reviewer and driver uses a unique directory: `docs/features/.routing/<feat>/<step>/round-<N>/reviewer-<I>/`, where reviewer indices start at one. The orchestrator alone writes aggregate reports. Before accepting an aggregate, compare live source inputs and the pinned diff with the frozen batch inputs. Any substantive change invalidates the complete batch. Write generated pass sections only after this acceptance check; recording those results alone does not invalidate the accepted round.
 
-For CLI reviewer lanes, the external reviewer stays in the read-only sandbox and returns its complete report through output. Its driver captures and saves that report verbatim to the assigned report destination, without judging or summarizing findings. For [custom CLI dispatch](#custom-cli-dispatch), bind each attempt to the step, round and member index. Briefs, captured output, and other transient files stay in that reviewer's unique directory. Keep existing implementer and tester writer contracts unchanged.
+**Read-only native reviewers** on Codex App and Codex CLI return the complete report through their final output without writing files. This overrides compact-return instructions for red-team, plan, main, focused and documentation-only reviews, including standalone runs and retries. Give each reviewer its assigned report path as metadata. The coordinator saves the output verbatim to that path before validation or aggregation. Only then may it summarize the result. Missing or truncated output, a failed save or an invalid report blocks the batch. Preserve read-only permissions.
 
-Before the first dispatch in a batch that includes custom CLI reviewers, run the helper's `identify --config REPO/.dev-flow/config.json --lane 'cli:adapter/exact-model-id'` for each custom route from the same local environment used for execution. Save its exact route and `identity_sha256` by member index alongside the batch's frozen inputs. The identity covers the canonical executable path and content, selected route configuration, declared non-secret environment and files, and fixed runtime policy. Credential values are excluded. Pass that member's saved digest to `claim --expected-identity SHA256` for every custom reviewer claim. The helper checks it both when claiming and when starting each stage.
-
-On resume, before dispatching a queued member, and before accepting the aggregate, recheck every custom member with `identify --expected-identity SHA256` and its saved route. Verify that each completed custom member's claim carries the frozen digest for its index and binds the expected report. A missing digest, changed identity, or failed recheck invalidates the whole incomplete round. Preserve the old reports and handles for diagnosis and reconciliation. Once the old attempts are settled, a fresh round takes fresh identities and attempts on the saved routes.
+For CLI reviewer lanes, the external reviewer stays in the read-only sandbox and returns its complete report through output. Its driver captures and saves that report verbatim to the assigned report destination, without judging or summarizing findings. For configured custom reviewer members, load [Custom CLI adapters](custom-cli-adapters.md#custom-review-batches) before any identity check and follow its identify, claim, resume, and recheck contract. Briefs, captured output, and other transient files stay in that reviewer's unique directory. Keep existing implementer and tester writer contracts unchanged.
 
 Use `docs/features/.review/<feat>/batches/<step>/round-<N>/reviewer-<I>.md` for individual reports, with one-based numeric indices and no model names in paths. Standalone mode uses the review skill's existing feature naming convention. Existing single-reviewer destinations remain compatible. Red-team and plan-review aggregates go in their existing pass sections. Main and focused review keep their existing aggregate report destinations and archives. Record each route, index, verdict, findings, reviewed material identity, round, and any adjudication exception.
 
@@ -249,6 +212,14 @@ A saved run choice precedes configuration: the user's confirmed execution choice
 Validate config JSON/root/schema/type before implementation task work, then validate the active confirmed or saved selection per **Native model validation** below. An unreadable config file, malformed JSON, or a non-object top level is invalid config, not an absent setting. A present `codex_implementer_model` must be a nonempty string that is not whitespace-only; reject any non-string value, including null, boolean, number, array, and object values, plus empty and whitespace-only strings. Do not trim aliases or translate model names. Validate a selected native implementation model before every native implementation dispatch and retry. If the active path is inline or CLI, acknowledge that the native setting is unused and do not reinterpret the lane; an unavailable inactive configured default does not block an active saved or unrelated lane choice.
 
 For native execution, pass the validated string exactly as the native subagent `model` argument. When the user confirms a session default, omit `model`; use fresh isolated context, including `fork_turns: "none"` where the native tool exposes it. Revalidate the authoritative restriction and tool support before every native dispatch and retry, per **Native model validation**. An authoritative restriction, unsupported pinning, invalid config, or a rejected native dispatch produces **BLOCKED** with no fallback; preserve the dispatch error's original reason. Report the setting, cause, and correction/resume hint, then leave the workflow status and task progress honest. Never switch the model, execution mode, lane, or backend silently.
+
+## Codex tester model
+
+On Codex, only when no shared Tester request or saved choice wins, `codex_tester_model` prefills a native `session` tester in the Step 5 combined Roles ask or the standalone test ask. It is independent of `codex_implementer_model`. If the configured Tester lane conflicts, present the native prefill and the configured lane for explicit resolution, as with Implementer. A `claude:<name>` lane is only usable on Claude Code. On Claude Code, ignore the Codex tester key and state field entirely, including malformed values.
+
+In dev-flow, persist the confirmed Tester lane and an optional **Codex tester model** field outside the Roles block. Record the exact native model or `_(session default)_` for `session`, or `_(not used — cli)_` for an explicit CLI lane. An explicit override affects only Tester and survives later config edits. On resume and retry, use the saved choice. A legacy run without this field retains its saved Tester routing until the user explicitly changes it. Standalone test uses the choice confirmed in its own ask.
+
+Validate the config and native model setting types as for Implementer. Use **Native model validation** for the active native Tester selection before every dispatch and retry. Pass the exact selected value as `model`; omit `model` for session default. Use a fresh isolated native subagent for every test gate or retest, including `fork_turns: "none"` where supported. The Tester always runs separately from Implementer, including when both use the same model. For an explicitly confirmed CLI lane, the native setting is unused; preserve the lane. A rejected native dispatch blocks with the original reason and no fallback.
 
 ## Implementer context
 
@@ -291,10 +262,10 @@ The cli lane runs one role's work through an external CLI, driven by a cheap in-
 2. The driver composes the role's brief + the role's **report contract** — copied **verbatim at runtime** from the skill's own contract section (never paraphrased or remembered) — into the run folder `docs/features/.routing/<feat>/`.
 3. The driver runs the CLI via Bash, e.g.: `codex exec --model <model> --sandbox <s> -C <repo> <brief-path>` — sandbox from `## Sandbox map`.
 4. The external model reads the brief and does the role's work. Implementers and testers write their existing report artifacts. A reviewer returns its complete report through output; its driver saves that report verbatim to the assigned report destination. Keep existing single-reviewer destinations compatible.
-5. The driver reads the report and relays a **per-role payload**:
-   - **implementer:** status + commits + one-line test summary — and the report itself must contain the RED-phase test output **verbatim** (test-first attribution survives the one-shot invocation). Missing/stale report file = hard failure → BLOCKED.
-   - **tester:** green/red verdict + failure list.
-   - **reviewer:** verdict + **full findings verbatim** — the R5 yellow choice (fix-now vs note-in-PR) must reach the user uncompressed. The driver transports findings without judging or summarizing them.
+5. The driver reads the report and relays a **per-role payload**, each with exit status, required evidence, and any blockers or decisions needed for the next action. Full logs stay in the local report.
+   - **implementer:** status, commits, one-line test summary, concerns, **Execution model**, and the report path — the report itself must contain the RED-phase test output **verbatim** (test-first attribution survives the one-shot invocation).
+   - **tester:** green/red verdict, one-line summary, counts, and the report path. The coordinator reads the report before acting on the gate.
+   - **reviewer:** verdict, one-line summary, counts, required evidence, and the report path. The full report keeps every finding and the R5 yellow choice (fix-now vs note-in-PR); the coordinator reads it before presenting any decision-relevant finding. The driver transports the report without judging or summarizing it.
    - Missing/stale report file for any role = hard failure → BLOCKED stop-and-ask. For reviewer reports, the driver writes the captured output; the read-only reviewer does not create files.
 6. **Commit ownership:** the external model is **prohibited from committing**. The driver scopes the working-tree diff and commits via the `dev-flow:commit` conventions (Conventional Commits, **no AI attribution**) — per-task commits keep their contract regardless of lane.
 
@@ -328,4 +299,4 @@ All lanes, all roles:
 
 ## Scope
 
-Claude Code uses the `roles` lanes. Codex uses its native reviewer and implementation settings where applicable and supports explicitly selected external lanes for implementers and testers. This reference owns role routing. The custom CLI helper applies the permission, evidence and recovery contract for the selected external lane.
+Select the host and resolve literal `codex:<model>` requests through **Shared role routing** and **Host capabilities**. Legacy unprefixed values retain Claude Code's `roles` lanes. Codex retains its native reviewer, implementer, and tester settings where applicable and supports explicitly selected external lanes for implementers and testers; it still ignores unprefixed reviewer lanes, including explicit `cli:codex/<model>`. This reference owns role routing and built-in CLI dispatch. The selected custom CLI permission, evidence, and recovery contract lives in [Custom CLI adapters](custom-cli-adapters.md).

@@ -1,0 +1,6 @@
+schema_version: "1.0"
+name: 06-search
+description: Clarify a vague performance goal without inventing a target
+execution:
+  max_turns: 30
+  timeout_seconds: 600

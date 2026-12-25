@@ -7,7 +7,7 @@ description: Use whenever the user wants to create, open, file, or draft a GitHu
 
 ## Output style
 
-Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md), resolving the link from this skill file’s host-provided base directory (two levels up to the plugin root), not the working directory. Pass its actual contents to every subagent you dispatch, including isolated reviewers. User requirements and specific output contracts take precedence.
+Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
 **Step 4 of dev-flow.** Turns the spec + plan into a tracked GitHub issue, published with `gh`. Steps 1–3 may have produced `docs/features/specs/` and `docs/features/plans/`; this skill translates that material into a self-contained issue. Branch for step 5 is `feat/<n>-<name>` (or `fix/<n>-<name>`) off the state file's Target branch (see *Branches*).
 
@@ -30,6 +30,8 @@ A reader (human or agent) should understand the *what*, *boundaries*, *done-stat
 3. **Show the draft** (title + body) and ask for confirmation. The user picks labels here.
 4. **Publish** with `gh issue create` (heredoc). Capture the URL and issue number.
 5. **Offer a branch** (see Branches) if the repo's workflow calls for one. Only if the user accepts.
+
+Use the approved terminology throughout the draft. Exclude rejected proposals from requirements. For a split feature, include the current outcome, verification method, expected result and dependencies from the plan. Put the check in Acceptance criteria. List prerequisites under Dependencies, using work names for issues without numbers. Write “None” for a confirmed empty list. Clarify missing information before drafting.
 
 **One-issue-ahead.** When operating inside a dev-flow run whose state-file References carry an Overview path, open an issue only for the **imminent** run — later runs stay in the overview spec (pre-opened issues go stale when direction shifts mid-way). Standalone use (no state file, no Overview) is unaffected — never refuse a plain issue request.
 
