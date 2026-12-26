@@ -11,10 +11,11 @@
 /plugin install dev-flow@vincy-skills
 ```
 
-Or install directly from GitHub:
+Or run the equivalent commands in a terminal.
 
 ```sh
-claude plugin install https://github.com/vincy-cheng/skills.git
+claude plugin marketplace add vincy-cheng/skills
+claude plugin install dev-flow@vincy-skills
 ```
 
 Start a feature or fix with `/new-feature <your idea>`. Run `/new-feature` without a new brief to resume the latest active run. The workflow uses the `gh` CLI to create GitHub issues and pull requests.
@@ -30,6 +31,14 @@ codex plugin marketplace add vincy-cheng/skills
 In Codex, open the **Plugins Directory**, select **Vincy Skills (Codex)**, and install `dev-flow`. Restart the Codex desktop app after installation. Invoke `$dev-flow:new-feature` with a brief to start, or without a new brief to resume the latest active run.
 
 For local development, see [local Codex installation and updates](docs/agents/DEVOPS.md).
+
+## Capture a project workflow
+
+Use [create-project-skill](skills/create-project-skill/SKILL.md) on its own in Claude Code or Codex. For example, ask `dev-flow:create-project-skill` to capture how to diagnose a local startup failure. It checks existing skills and project commands, reuses a match, or previews a new skill or targeted change. Review the paths, checks and permissions before confirming any write.
+
+Generated skills work without dev-flow. Existing project conventions take precedence. Otherwise Codex and Antigravity share `.agents/skills/<name>/SKILL.md`, and Claude Code reads a relative directory symlink at `.claude/skills/<name>`. If links are unavailable, the source remains usable. Rerun to repair a missing link after confirmation.
+
+Antigravity support here covers project skills. Track installation and execution of the full plugin in [#145](https://github.com/vincy-cheng/skills/issues/145).
 
 ## How the workflow runs
 
@@ -68,18 +77,27 @@ See [shared role routing](references/model-routing.md#shared-role-routing) and [
 
 ### Per-step reviewer groups
 
-Configure `codex_reviewers` for Codex or `reviewers` for Claude Code. Every reviewer in a configured group must clear the step's verdict rules. Steps without a group, such as `main_review` in this example, use the existing reviewer selection.
+Codex reads `codex_reviewers` with native model IDs. Claude Code reads `reviewers` with reviewer lanes. Each host ignores the other map. Configure only the steps you want to override. This example shows all four. Replace the placeholders with available IDs or lanes.
+
+| Step | When it runs |
+|---|---|
+| `red_team` | Before approval of an architectural design |
+| `plan_review` | Before plan approval when independent review is required |
+| `main_review` | After independent testing in Step 7 |
+| `focused_review` | After main review clears, for high-risk categories unless waived |
 
 ```json
 {
   "codex_reviewers": {
     "red_team": ["<native-model-a>", "<native-model-b>"],
     "plan_review": ["<native-model-a>"],
+    "main_review": ["<native-model-a>"],
     "focused_review": ["<native-model-a>", "<native-model-b>"]
   },
   "reviewers": {
     "red_team": ["session", "claude:<model-name>"],
     "plan_review": ["session"],
+    "main_review": ["session"],
     "focused_review": ["session", "claude:<model-name>"]
   },
   "codex_reviewer_model": "<available-native-model>",
@@ -87,6 +105,19 @@ Configure `codex_reviewers` for Codex or `reviewers` for Claude Code. Every revi
   "codex_tester_model": "<available-native-model>"
 }
 ```
+
+Each step uses the first applicable source in this order.
+
+1. The active host's group for that step.
+2. A saved reviewer selection that applies to the run and host.
+3. A shared `roles.reviewer` request with the literal `codex:` prefix.
+4. The host's usual reviewer setting.
+
+For example, omit `main_review` on Codex. With no applicable saved or shared choice, main review uses `codex_reviewer_model`, then the session default if that key is absent. A configured `focused_review` still applies independently. Design and plan reviews use configuration only.
+
+An empty list, duplicate route or invalid active configuration blocks review. Every selected reviewer must return a current report. A failed dispatch stops the group without switching models.
+
+### Implementation and testing
 
 On Codex, `inline` uses the session model and `session` uses a native subagent. The confirmed implementation model is saved for resume. An unavailable model blocks dispatch. Claude Code uses `roles.implementer`. CLI routes are unchanged by the native settings.
 

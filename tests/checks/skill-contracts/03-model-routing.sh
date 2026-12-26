@@ -518,11 +518,33 @@ PY
 )
 if [ -z "$reviewer_batch_errs" ]; then ok "per-step reviewer maps and precedence are documented"; else bad "reviewer-list contract missing:$reviewer_batch_errs"; fi
 
-# Task 5 (#100): public config example and bootstrap preservation contract.
-reviewer_docs_errs=$(python3 -B - <<'PY'
+# The full example shows all four steps. Runtime configuration may omit steps.
+reviewer_docs_errs=$(run_embedded_python_guard <<'PY'
 import json
 import re
 from pathlib import Path
+
+
+def validate_example(routes):
+    counts = {"red_team": 2, "plan_review": 1, "main_review": 1, "focused_review": 2}
+    if not isinstance(routes, dict) or routes.keys() != counts.keys():
+        return "incomplete-map"
+    for step, count in counts.items():
+        entries = routes[step]
+        if not isinstance(entries, list) or len(entries) != count:
+            return f"wrong-count:{step}"
+        if any(not isinstance(entry, str) or not entry.strip() for entry in entries):
+            return f"invalid-entry:{step}"
+        if len(set(entries)) != count:
+            return f"duplicate-entry:{step}"
+
+
+valid = dict(red_team=["a", "b"], plan_review=["a"], main_review=["a"], focused_review=["a", "b"])
+assert validate_example(valid) is None
+assert validate_example({k: v for k, v in valid.items() if k != "main_review"}) == "incomplete-map"
+for invalid in ([], "session", [7], ["   "]):
+    assert validate_example(dict(valid, main_review=invalid))
+assert validate_example(dict(valid, red_team=["a", "a"])) == "duplicate-entry:red_team"
 
 readme = Path("README.md").read_text()
 bootstrap = Path("skills/bootstrap/SKILL.md").read_text()
@@ -535,15 +557,10 @@ else:
     except json.JSONDecodeError:
         print("reviewer-docs:invalid-json-example")
     else:
-        keys = ("red_team", "plan_review", "focused_review")
-        expected_counts = {"red_team": 2, "plan_review": 1, "focused_review": 2}
-        for host_map in ("codex_reviewers", "reviewers"):
-            routes = config.get(host_map, {})
-            if not isinstance(routes, dict) or set(routes) != set(keys):
-                print(f"reviewer-docs:incomplete-map:{host_map}")
-            for step, count in expected_counts.items():
-                if not isinstance(routes.get(step), list) or len(routes[step]) != count:
-                    print(f"reviewer-docs:wrong-count:{host_map}:{step}")
+        for host in ("codex_reviewers", "reviewers"):
+            error = validate_example(config.get(host) if isinstance(config, dict) else None)
+            if error:
+                print(f"reviewer-docs:{host}:{error}")
 if not re.search(r"bootstrap.{0,160}(?:preserv|keep).{0,160}codex_reviewers", readme, re.I | re.S):
     print("reviewer-docs:readme-no-bootstrap-preservation")
 if not re.search(r"preserv.{0,180}(?:codex_reviewers|reviewers).{0,180}(?:existing|other|unrelated).{0,180}key", bootstrap, re.I | re.S):

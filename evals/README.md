@@ -20,6 +20,12 @@ LLM graders (see any `cases/*/graders/grader.md` for the shape).
 | `risk-proportional-effort` | plan-review depth + Implementer context | 6 | small-plan self-check eligibility, ordinary independent review, focused scope/waiver, legacy/resume/repair, shared worker follow-up and drift, unsupported-host/lost-worker stops |
 | `risk-proportionate-workflow` | end-to-end workflow acceptance and recovery | 8 | build-time docs, bounded fixes, high-risk gates, scope growth, same-worker recovery/stop, legacy checkpoints, and UI evidence/confirmation |
 
+## Manual checks
+
+[Project skill discovery](create-project-skill/README.md#fresh-session-discovery)
+compares a local startup diagnosis with and without a generated skill in Codex,
+Claude Code and Antigravity. Run it separately from the automated suites.
+
 ## How to run
 
 Target the plugin by **path**, not name, and the suite via `--eval-dir` below
