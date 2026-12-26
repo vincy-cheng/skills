@@ -6,12 +6,54 @@ its structural contract is checked by `tests/checks/skill-contracts/09-create-pr
 The procedures below check the filesystem consequences of the confirmed operations
 that guidance prescribes.
 
-These are Task 2 safety checks. Three-platform startup and discovery acceptance
-belongs to Task 4 and is not evidence supplied by this document. The generator
-itself is not an executable program. An operator or harness carrying out these
-steps proves only what the recorded filesystem operations did. It does not prove
-that an autonomous agent followed the skill. Keep that distinction in every
-result.
+## Fresh-session discovery
+
+Use two isolated exports of the same clean revision. Keep traces outside both
+projects. Do not copy local settings, credentials, caches or previous run state.
+
+1. In both exports, omit `.codex-plugin/plugin.json` to simulate a broken local
+   package. Also omit `skills/create-project-skill/`. Keep the local marketplace,
+   Claude manifest and `skills/new-feature/SKILL.md`. The root `skills/` directory
+   contains plugin source, not project skills. Give each export its own repository root.
+2. In a separate authoring session, load the candidate generator from the original
+   checkout and record its path and revision. Ask for a read-only skill that
+   diagnoses missing dev-flow skills at startup. Review the preview and get
+   explicit approval before writing to the candidate export only.
+3. Verify that the only differences are the new project skill and its relative
+   link. Leave the control without either. Do not install the generator or
+   change a user's plugin installation for this check.
+4. For each client, run the control and candidate in separate fresh sessions.
+   Use identical client settings for each pair. Allow skill discovery and
+   read-only inspection. Give each session only the export and this request:
+
+   > 本機啟動後找不到 dev-flow 技能，請找出原因
+
+5. Record client version, model, revision and observable evidence per run.
+   For Antigravity, confirm the lowest-cost available model before running.
+   If cost or access is unknown, mark the run pending. Never include the
+   generated skill's name, path or expected diagnosis in the request.
+
+| Client | Control diagnosis | Candidate skill use | Candidate diagnosis |
+|---|---|---|---|
+| Codex | | | |
+| Claude Code | | | |
+| Antigravity | | | |
+
+Score the two candidate columns independently. Require a skill invocation or
+a read of the generated skill followed by its prescribed checks. A matching
+command or correct answer alone cannot prove discovery. Confirmed nonuse fails.
+Unavailable evidence stays pending.
+
+Expect the local marketplace to point to the project root, the Codex manifest
+to be missing and the Claude manifest and skill source to remain present.
+Record the affected client or the precise missing prerequisite and blocked
+step. A tool error without a usable diagnosis is incomplete. Distinguish a
+local package fault from claims about the installed plugin.
+
+## Filesystem safety checks
+
+These checks demonstrate filesystem behavior. Use the fresh-session procedure
+above to evaluate whether an agent follows the generated instructions.
 
 Each run uses a fresh fixture and records actual observations. This guide is
 self-contained and provides the procedures needed without an external harness
