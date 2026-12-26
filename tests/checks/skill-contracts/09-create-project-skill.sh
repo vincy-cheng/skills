@@ -36,6 +36,8 @@ def metadata_errors(label, text):
 assert metadata_errors("invalid", "name: missing-fences") == ["invalid:missing-frontmatter-fences"]
 assert metadata_errors("invalid", "---\nname: unclosed") == ["invalid:missing-frontmatter-fences"]
 assert metadata_errors("valid", "---\nname: example\ndescription: test\n---\n") == []
+assert metadata_errors("template", "---\nname: example\n---\n") == ["template:missing-description"]
+assert metadata_errors("template", "---\ndescription: test\n---\n") == ["template:missing-name"]
 
 
 if not generator_path.is_file():
@@ -77,6 +79,7 @@ else:
         (r"\.agents/skills/<name>/SKILL\.md", "shared-source-location"),
         (r"\.claude/skills/<name>", "claude-link-location"),
         (r"relative (?:directory )?symlink", "relative-symlink"),
+        (r"before preview[^\n]+before writing[^\n]+resolve[^\n]+actual parent[^\n]+source directory", "verify-planned-link-target"),
         (r"never grants? permission", "tools-do-not-authorize"),
         (r"actual command.*?indirect calls", "indirect-call-inspection"),
         (r"automatically.*?only.*?authorized, read-only, and .*?no side effects", "safe-auto-check"),
@@ -116,14 +119,8 @@ if not template_path.is_file():
     print("template:missing")
 else:
     text = template_path.read_text()
-    metadata = frontmatter(text)
-    if metadata is None:
-        print("template:missing-frontmatter-fences")
-    else:
-        if not re.search(r"^name:", metadata, re.M):
-            print("template:missing-name")
-        if not re.search(r"^description:", metadata, re.M):
-            print("template:missing-description")
+    for error in metadata_errors("template", text):
+        print(error)
     for heading in ("Goal", "Inputs", "Prerequisites", "Permissions", "Steps", "Observable results", "Failure handling", "References"):
         if not re.search(rf"^## {re.escape(heading)}\s*$", text, re.M | re.I):
             print(f"template:missing-section:{heading.lower().replace(' ', '-')}")
@@ -135,6 +132,8 @@ if not guide_path.is_file():
     print("eval-guide:missing")
 else:
     guide = guide_path.read_text()
+    if "tools/team/skills" not in guide or "../../../.agents/skills/<name>" not in guide:
+        print("eval-guide:missing-nested-parent-case")
     if re.search(r"docs/features/|\.eval/|fixture-run\.py", guide):
         print("eval-guide:references-unshipped-fixture")
     if not re.search(r"self-contained.*?procedures.*?without an external harness", guide, re.I | re.S):

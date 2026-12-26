@@ -44,7 +44,7 @@ Compare the proposed workflow with existing project skills by trigger, observabl
 - When an existing skill has the same name for an unrelated purpose, suggest a new name and leave the existing skill alone.
 - Follow existing project conventions first. Disclose coverage gaps and which platforms the convention does not cover. Do not add unsupported entry points when a convention covers only some platforms.
 
-When no project convention exists, use `.agents/skills/<name>/SKILL.md` as the single shared source for Codex and Antigravity. Create `.claude/skills/<name>` as a relative directory symlink to that source. From `.claude/skills`, the relative target is `../../.agents/skills/<name>`.
+When no project convention exists, use `.agents/skills/<name>/SKILL.md` as the single shared source for Codex and Antigravity. Create `.claude/skills/<name>` as a relative directory symlink to the directory containing that file.
 
 Accept a name only as a single safe path component. Reject path separators, parent components, absolute names, and any other value that is not one component. Verify the actual parent directory resolves inside the project root, and verify the destination remains inside that root too.
 
@@ -63,6 +63,10 @@ Keep durable limitations and required conditions in the generated skill. Generat
 ## 5. Preview and confirmation
 
 Before the preview, inspect the existing source, actual parent directories, destination, and conflicts on disk. Inspect the link itself, including whether it dangles or points somewhere else. Stop if any parent, destination, or link is unsafe, unknown, or conflicting.
+
+For new links and repairs, calculate the relative target from the physical parent of the link. Resolve existing ancestors first and append only planned missing directories. Show the resolved parent, relative target and source directory in the preview.
+
+Before preview and again immediately before writing, resolve the proposed target from the link's actual parent and require an exact match with the intended source directory. Stop without writing if resolution is uncertain, the target differs, or the parent or target changed since approval. Never substitute a different target without a new preview and confirmation.
 
 Present one preview with the proposed name, trigger, destination location and links, main steps, observable results, validation outcomes, pending items or failures, and any update differences. Show the repository evidence and any missing prerequisite. State the planned update differences when an existing source needs a partial update. Do not write files or links during the preview.
 
