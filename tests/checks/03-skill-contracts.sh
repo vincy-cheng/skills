@@ -9,7 +9,8 @@ for contract_fragment in \
   06-git-safeguards \
   07-context-efficiency \
   08-task-outcomes \
-  09-create-project-skill; do
+  09-create-project-skill \
+  10-config; do
   contract_path="tests/checks/skill-contracts/$contract_fragment.sh"
   [ -f "$contract_path" ] || { echo "FAIL: missing fragment $contract_path"; exit 1; }
   source "$contract_path"
