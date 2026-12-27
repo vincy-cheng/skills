@@ -21,8 +21,11 @@ done
 if index_link_errs=$(python3 -B - 2>&1 <<'PY'
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
-text = Path("skills/new-feature/SKILL.md").read_text()
+text = read_skill(Path("skills/new-feature/SKILL.md"))
 sections = re.search(r"^### Index file\n(.*?)^## Resume\n(.*?)^## Preflight\b", text, re.M | re.S)
 if sections is None:
     raise SystemExit("index-link-check-missing-required-headings")

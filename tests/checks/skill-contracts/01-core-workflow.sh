@@ -17,10 +17,13 @@ fi
 skill_errs=$(python3 -B - <<'PY'
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
 path = Path("skills/new-feature/SKILL.md")
 try:
-    text = path.read_text()
+    text = read_skill(path)
 except FileNotFoundError:
     print("skill-missing")
 except OSError as error:
@@ -108,12 +111,12 @@ gate23_errs=$(python3 -B - <<'PY'
 import re
 import sys
 sys.path.insert(0, "tests/lib")
-from sections import section
+from sections import read_skill, section
 from pathlib import Path
 
 for rel in ("skills/execute-tasks/SKILL.md", "skills/test/SKILL.md", "skills/review/SKILL.md"):
     try:
-        text = Path(rel).read_text()
+        text = read_skill(Path(rel))
     except FileNotFoundError:
         print(f"{rel}:missing")
         continue
@@ -127,7 +130,7 @@ for rel in ("skills/execute-tasks/SKILL.md", "skills/test/SKILL.md", "skills/rev
 
 nf_path = Path("skills/new-feature/SKILL.md")
 try:
-    nf = nf_path.read_text()
+    nf = read_skill(nf_path)
 except FileNotFoundError:
     print("skills/new-feature/SKILL.md:missing")
 else:
@@ -170,7 +173,7 @@ gate24_errs=$(python3 -B - <<'PY'
 import re
 import sys
 sys.path.insert(0, "tests/lib")
-from sections import section
+from sections import read_skill, section
 from pathlib import Path
 
 try:
@@ -185,7 +188,7 @@ else:
         print("plan:no-unmarked-not-low-rule")
 
 try:
-    nf = Path("skills/new-feature/SKILL.md").read_text()
+    nf = read_skill(Path("skills/new-feature/SKILL.md"))
 except FileNotFoundError:
     print("skills/new-feature/SKILL.md:missing")
 else:
@@ -202,7 +205,7 @@ else:
         print("new-feature:state-template-missing-risk-fields")
 
 try:
-    rv = Path("skills/review/SKILL.md").read_text()
+    rv = read_skill(Path("skills/review/SKILL.md"))
 except FileNotFoundError:
     print("skills/review/SKILL.md:missing")
 else:
@@ -246,9 +249,12 @@ PY
 build_docs_errs=$(python3 -B - <<'PY'
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
-workflow = Path("skills/new-feature/SKILL.md").read_text()
-execute = Path("skills/execute-tasks/SKILL.md").read_text()
+workflow = read_skill(Path("skills/new-feature/SKILL.md"))
+execute = read_skill(Path("skills/execute-tasks/SKILL.md"))
 steps = re.search(r"^## Step 5\b(.*?)(?=^## Step 6\b)", workflow, re.M | re.S)
 body = steps.group(1) if steps else ""
 if "known documentation" not in body or not re.search(r"dev-flow:doc-fix.{0,180}explicit in-flow context", body, re.I | re.S):

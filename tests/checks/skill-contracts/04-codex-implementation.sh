@@ -15,10 +15,10 @@ def _uncaught(tp, val, tb):
 sys.excepthook = _uncaught
 
 sys.path.insert(0, "tests/lib")
-from sections import section
+from sections import read_skill, section
 from pathlib import Path
 try:
-    nf = Path("skills/new-feature/SKILL.md").read_text()
+    nf = read_skill(Path("skills/new-feature/SKILL.md"))
 except FileNotFoundError:
     print("new-feature:missing")
     sys.exit(0)
@@ -27,7 +27,7 @@ except OSError as error:
     sys.exit(0)
 state = section(nf, "State files")
 for skill in ("brainstorm", "plan", "new-feature", "execute-tasks", "test", "review"):
-    body = Path(f"skills/{skill}/SKILL.md").read_text()
+    body = read_skill(Path(f"skills/{skill}/SKILL.md"))
     if "model-routing.md#antigravity-dispatch" not in body:
         print(f"{skill}:missing-antigravity-boundary")
 field_rules = nf[nf.index("Field rules:"):nf.index("### Index file")]
@@ -82,7 +82,7 @@ if ("**Codex tester model:**" not in state or
         not all(marker in test_dispatch for marker in ("Codex native", "fresh native subagent", tester_field))):
     print("native-tester:missing-independent-prefill-saved-choice-or-dispatch")
 try:
-    et = Path("skills/execute-tasks/SKILL.md").read_text()
+    et = read_skill(Path("skills/execute-tasks/SKILL.md"))
 except FileNotFoundError:
     print("execute-tasks:missing")
     sys.exit(0)
@@ -179,10 +179,10 @@ def _uncaught(tp, val, tb):
 sys.excepthook = _uncaught
 
 sys.path.insert(0, "tests/lib")
-from sections import section
+from sections import read_skill, section
 from pathlib import Path
 try:
-    nf = Path("skills/new-feature/SKILL.md").read_text()
+    nf = read_skill(Path("skills/new-feature/SKILL.md"))
 except FileNotFoundError:
     print("new-feature:missing")
     sys.exit(0)
@@ -247,10 +247,10 @@ def _uncaught(tp, val, tb):
 sys.excepthook = _uncaught
 
 sys.path.insert(0, "tests/lib")
-from sections import section
+from sections import read_skill, section
 from pathlib import Path
 try:
-    et = Path("skills/execute-tasks/SKILL.md").read_text()
+    et = read_skill(Path("skills/execute-tasks/SKILL.md"))
 except FileNotFoundError:
     print("execute-tasks:missing")
     sys.exit(0)
@@ -435,11 +435,11 @@ def _uncaught(tp, val, tb):
 sys.excepthook = _uncaught
 
 sys.path.insert(0, "tests/lib")
-from sections import section
+from sections import read_skill, section
 from pathlib import Path
 
 try:
-    nf = Path("skills/new-feature/SKILL.md").read_text()
+    nf = read_skill(Path("skills/new-feature/SKILL.md"))
 except OSError as error:
     print(f"new-feature:unreadable:{error}")
     sys.exit(0)
@@ -510,11 +510,11 @@ def _uncaught(tp, val, tb):
 sys.excepthook = _uncaught
 
 sys.path.insert(0, "tests/lib")
-from sections import section
+from sections import read_skill, section
 from pathlib import Path
 
 try:
-    nf = Path("skills/new-feature/SKILL.md").read_text()
+    nf = read_skill(Path("skills/new-feature/SKILL.md"))
 except OSError as error:
     print(f"new-feature:unreadable:{error}")
     sys.exit(0)
@@ -558,10 +558,10 @@ fi
 shared_consumer_codex_errs=$(run_embedded_python_guard <<'PY'
 import sys
 sys.path.insert(0, "tests/lib")
-from sections import section
+from sections import read_skill, section
 from pathlib import Path
 
-nf = Path("skills/new-feature/SKILL.md").read_text()
+nf = read_skill(Path("skills/new-feature/SKILL.md"))
 field_rules = nf[nf.index("Field rules:"):nf.index("### Index file")]
 if "codex:<model>" not in field_rules or "shared" not in field_rules.lower():
     print("new-feature:roles-does-not-accept-shared-request")
@@ -574,14 +574,14 @@ for skill, heading in (
     ("review", "Before starting"),
     ("review", "Dispatch the reviewer subagent"),
 ):
-    body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading)
+    body = section(read_skill(Path(f"skills/{skill}/SKILL.md")), heading)
     if not body:
         print(f"{skill}:{heading.lower().replace(' ', '-')}:section-missing")
         continue
     if "codex:<model>" not in body and "Shared role routing" not in body:
         print(f"{skill}:{heading.lower().replace(' ', '-')}:shared-request-not-accepted")
 
-execute_start = section(Path("skills/execute-tasks/SKILL.md").read_text(), "Before starting")
+execute_start = section(read_skill(Path("skills/execute-tasks/SKILL.md")), "Before starting")
 if "codex:<model>" not in execute_start:
     print("execute-tasks:shared-request-missing-before-starting")
 for marker in ("Shared role routing", "Host capabilities", "Saved role records"):
@@ -599,7 +599,7 @@ for step, marker in (
         print(f"new-feature:{step.lower().replace(' ', '-')}-does-not-route-{marker}")
 
 for skill in ("execute-tasks", "test", "review"):
-    text = Path(f"skills/{skill}/SKILL.md").read_text()
+    text = read_skill(Path(f"skills/{skill}/SKILL.md"))
     if "codex:<model>" not in text:
         print(f"{skill}:no-shared-request-grammar")
     if "Shared role routing" not in text:
