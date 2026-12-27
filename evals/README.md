@@ -24,6 +24,7 @@ LLM graders (see any `cases/*/graders/grader.md` for the shape).
 
 [Antigravity capability checks](antigravity/README.md) distinguish App and
 CLI role permissions from plugin installation and workflow completion.
+Run [configuration edit probes](antigravity/README.md#configuration-edit-probes) with disposable settings. Record package-only results separately from installed tests.
 
 [Project skill discovery](create-project-skill/README.md#fresh-session-discovery)
 compares a local startup diagnosis with and without a generated skill in Codex,

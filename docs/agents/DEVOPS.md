@@ -9,7 +9,9 @@ No dependencies to install. To use the plugin (separate from editing it):
 - **Claude Code:** `/plugin install dev-flow@vincy-skills` (after `/plugin marketplace add vincy-cheng/skills`), or `claude plugin install https://github.com/vincy-cheng/skills.git`. Run `/new-feature` for the orchestrator.
 - **Codex:** run `codex plugin marketplace add vincy-cheng/skills` (no clone needed), restart Codex, then open the Plugins Directory, select **Vincy Skills (Codex)**, and install `dev-flow`. Use `$dev-flow:new-feature` to start or resume the workflow. From a local checkout instead: `codex plugin marketplace add .` from the repository root; after local changes, run `codex plugin marketplace upgrade vincy-skills` and restart Codex.
 
-Both packages use the same standalone skills; no other plugin is required.
+- **Antigravity:** follow the [clean export](../../README.md#antigravity-app-and-cli). Run `"$AGY" plugin validate . --strict --json` from the candidate root. Verify all skill references and the resolver are present and no hooks are included. Keep install and update separate from validation. Record [App and CLI evidence](../../evals/antigravity/README.md) independently.
+
+All packages share the same standalone skills and require no other plugin. Run `python3 -B tests/test_config_resolver.py` for focused routing and migration checks.
 
 ## Verify a changed skill in Codex
 

@@ -1,6 +1,6 @@
 # Agent docs — index
 
-`dev-flow` provides a guided development workflow for Claude Code and Codex. Markdown skills define the workflow. A command wrapper starts it, and Claude Code hooks show live run status. Read the map relevant to your task.
+`dev-flow` provides a guided development workflow for Claude Code and Codex. For Antigravity, check the [package and client matrix](../../README.md#antigravity-app-and-cli) before assuming a capability. Markdown skills define the workflow. A command wrapper starts it, and Claude Code hooks show live run status. Read the map relevant to your task.
 
 ## Maps
 

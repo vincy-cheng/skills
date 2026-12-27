@@ -32,13 +32,33 @@ In Codex, open the **Plugins Directory**, select **Vincy Skills (Codex)**, and i
 
 For local development, see [local Codex installation and updates](docs/agents/DEVOPS.md).
 
+### Antigravity App and CLI
+
+The native package shares the same skills. Generated project skills remain independent of plugin installation. [#145](https://github.com/vincy-cheng/skills/issues/145) tracks end-to-end verification.
+
+| Check | App 2.43.1 | CLI 1.6.4 |
+|---|---|---|
+| Clean package validation | No App result | Strict validation passed, zero hooks |
+| Global install, update and skill discovery | Unverified | Unverified |
+| Native child in an isolated pre-install probe | Unverified | Fresh child observed, invalid model rejected |
+| Enforced read-only review | Unverified | Unverified, review blocked |
+| Installed execution, resume and four reviewer groups | Unverified | Unverified |
+
+From a reviewed checkout, set `AGY` to the absolute CLI executable. Export only the plugin files to a fresh directory.
+
+```sh
+candidate=$(mktemp -d) &&
+git archive HEAD .antigravity-plugin/plugin.json skills references scripts LICENSE | tar -x -C "$candidate" &&
+(cd "$candidate" && "$AGY" plugin validate . --strict --json)
+```
+
+For a global install or update, follow the [candidate and rollback checks](evals/antigravity/README.md#validate-the-installation-candidate). Inspect any existing installation and preserve settings before approving a change. Verify discovery in a fresh session on each client. Use [Antigravity dispatch](references/model-routing.md#antigravity-dispatch) to check each role. A native tier such as `native:flash` does not pin an exact model.
+
 ## Capture a project workflow
 
 Use [create-project-skill](skills/create-project-skill/SKILL.md) on its own in Claude Code or Codex. For example, ask `dev-flow:create-project-skill` to capture how to diagnose a local startup failure. It checks existing skills and project commands, reuses a match, or previews a new skill or targeted change. Review the paths, checks and permissions before confirming any write.
 
 Generated skills work without dev-flow. Existing project conventions take precedence. Otherwise Codex and Antigravity share `.agents/skills/<name>/SKILL.md`, and Claude Code reads a relative directory symlink at `.claude/skills/<name>`. If links are unavailable, the source remains usable. Rerun to repair a missing link after confirmation.
-
-Antigravity support here covers project skills. Track installation and execution of the full plugin in [#145](https://github.com/vincy-cheng/skills/issues/145).
 
 ## How the workflow runs
 
@@ -54,6 +74,20 @@ Gitignored specs, plans, and run state live under `docs/features/`. The saved st
 See the [architecture guide](docs/agents/ARCHITECTURE.md#the-pipeline) for status and recovery rules and the [workflow skill](skills/new-feature/SKILL.md) for all 11 steps.
 
 ## Optional configuration
+
+Use [dev-flow:config](skills/config/SKILL.md) to inspect or edit preferences. Start with `show`, choose your own models and preview changes before confirming. Only `models discover` requests a model listing. `doctor` checks local evidence, `migrate` suggests equivalent project removals and `reset` removes a selected override.
+
+Save routing defaults in `$XDG_CONFIG_HOME/dev-flow/config.json` (absolute base only, otherwise `~/.config/dev-flow/config.json`). Keep branches, executables and permissions project-local. Project fields override matching defaults and replace whole groups. Set `"inherit_global": false` in the project to skip global access. Advanced settings require Python 3.
+
+For example, define a complete route once and override it on one host. Choose an available ID before using this example.
+
+```json
+{
+  "models": {"fast": "codex:vendor/model:tag"},
+  "roles": {"tester": "alias:fast"},
+  "hosts": {"antigravity": {"models": {"fast": "native:flash"}}}
+}
+```
 
 Use the target repo's `.dev-flow/config.json` to override reviewer groups or set native Codex models. Bootstrap preserves existing `codex_reviewers` and `reviewers` settings. See [repo setup](skills/bootstrap/SKILL.md).
 
@@ -71,13 +105,13 @@ Use a literal `codex:<model>` request in a `roles` entry to opt that role into s
 }
 ```
 
-Only the literal `codex:` prefix opts a role in. The request splits once, preserves complex IDs such as `vendor/model:tag`, and rejects empty, blank, or edge-whitespace IDs. Each host must pass its live capability check for the exact ID or a verified mapping before dispatch. A mixed configuration can combine shared requests with unprefixed legacy roles; only the prefixed role adopts the shared route. On Codex, legacy reviewer lanes remain ignored, including explicit `cli:codex/<model>` values. Claude Code retains its legacy lanes and explicit CLI choices. A missing capability, ambiguous mapping, or rejected ID blocks without a silent fallback.
+For direct shared requests use the literal `codex:` prefix. A single `alias:` reference can also resolve to that route. The request splits once, preserves complex IDs such as `vendor/model:tag`, and rejects empty, blank, or edge-whitespace IDs. Each host must pass its live capability check for the exact ID or a verified mapping before dispatch. A mixed configuration can combine shared requests with unprefixed legacy roles; only the prefixed role adopts the shared route. On Codex, legacy reviewer lanes remain ignored, including explicit `cli:codex/<model>` values. Claude Code retains its legacy lanes and explicit CLI choices. A missing capability, ambiguous mapping, or rejected ID blocks without a silent fallback.
 
 See [shared role routing](references/model-routing.md#shared-role-routing) and [host capabilities](references/model-routing.md#host-capabilities). This option does not change generated defaults or existing configuration files.
 
 ### Per-step reviewer groups
 
-Codex reads `codex_reviewers` with native model IDs. Claude Code reads `reviewers` with reviewer lanes. Each host ignores the other map. Configure only the steps you want to override. This example shows all four. Replace the placeholders with available IDs or lanes.
+Use `hosts.<host>.reviewers` for platform overrides or `shared_reviewers` for cross-host groups. Set each step to an ordered list of complete routes or aliases. Legacy maps remain supported. Codex reads `codex_reviewers` with native model IDs. Claude Code reads `reviewers` with reviewer lanes. Each host ignores the other map. Configure only the steps you want to override. This example shows all four. Replace the placeholders with available IDs or lanes.
 
 | Step | When it runs |
 |---|---|
@@ -109,9 +143,10 @@ Codex reads `codex_reviewers` with native model IDs. Claude Code reads `reviewer
 Each step uses the first applicable source in this order.
 
 1. The active host's group for that step.
-2. A saved reviewer selection that applies to the run and host.
-3. A shared `roles.reviewer` request with the literal `codex:` prefix.
-4. The host's usual reviewer setting.
+2. The matching `shared_reviewers` group.
+3. A saved reviewer selection that applies to the run and host.
+4. The host's `roles.reviewer` override, then a shared role request.
+5. The host's usual reviewer setting.
 
 For example, omit `main_review` on Codex. With no applicable saved or shared choice, main review uses `codex_reviewer_model`, then the session default if that key is absent. A configured `focused_review` still applies independently. Design and plan reviews use configuration only.
 

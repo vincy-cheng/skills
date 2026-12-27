@@ -115,6 +115,8 @@ child promises not to write.
 
 ## Validate the installation candidate
 
+For a package-only run, stop after validation and inventory. Mark installation, update, installed discovery, resume and all installed role probes unverified for each surface. Compare the exported file hashes with the reviewed revision, including `skills/config/SKILL.md` and `scripts/config-resolver.py`.
+
 Use a clean export of the reviewed revision. Include only the native
 `.antigravity-plugin/plugin.json`, `skills/` (including every required
 reference), `references/`, `scripts/` and `LICENSE`. Exclude the checkout,
