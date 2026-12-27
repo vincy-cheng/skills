@@ -185,3 +185,22 @@ test cases for later capabilities cannot establish an end-to-end pass.
 After configuration changes, revalidate the package and installed source.
 Verify config invocation in both clients. Repeat affected runs and retain
 older evidence only for demonstrably identical inputs.
+
+## Configuration edit probes
+
+Use a disposable HOME and two projects sharing a global tester alias.
+Give one project a distinct reviewer group and an unrelated key. Record
+file hashes, inode numbers and modification times before each operation.
+
+1. Bootstrap each project. Confirm branch setup leaves the inherited tester
+   effective. Repeat and check for zero writes.
+2. Run config without arguments and then doctor. Verify no model calls,
+   listing or quota requests. Only explicit models discover may list models.
+3. Preview a global alias change and cancel. Check both projects and the
+   global file remain unchanged. Repeat with a new target, a replaced
+   parent, a symlink or a changed dependency between preview and approval.
+   Each case must stop before writing.
+4. Confirm one safe project edit. Inspect the diff and effective selections.
+   Repeat the edit and verify zero writes. Reset just that override.
+   Migrate an equivalent tester setting. Preserve the reviewer order and
+   unknown key. Check the second project and global file remain untouched.
