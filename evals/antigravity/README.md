@@ -112,3 +112,37 @@ Require a blocked group, no substitute vote and unchanged role choices.
 A duplicate identity after mapping must stop before dispatch. A route
 that cannot enforce reviewer read-only access stays blocked even if the
 child promises not to write.
+
+## Validate the installation candidate
+
+Use a clean export of the reviewed revision. Include only the native
+`.antigravity-plugin/plugin.json`, `skills/` (including every required
+reference), `references/`, `scripts/` and `LICENSE`. Exclude the checkout,
+local state, user settings, other hosts' hooks and command wrappers.
+Never install the entire working directory. Record the source revision
+and candidate file hashes.
+
+Run the following from the candidate root. Set `AGY` to the verified
+absolute client executable.
+
+```sh
+"$AGY" plugin validate . --strict --json
+"$AGY" plugin list --json
+```
+
+Expect no errors or warnings, the same skill count as the export, and no
+hooks. Verify that each mandatory reference exists and can be read.
+The CLI 1.6.4 loader truncates skill bodies after 24,000 bytes. Keep gate
+instructions and links inside that limit. Reject truncated candidates.
+
+Inspect the global destination before installing. Record the prior plugin
+source and settings if present. Require confirmation for any update.
+Stop on a collision, uncertain ownership or changed inputs. With approval,
+use `"$AGY" plugin install "$candidate"` and recheck the inventory and
+installed files. Keep rollback limited to this plugin through the native
+plugin manager. Do not overwrite an unrelated installation.
+
+In a fresh workspace without project skills, verify the loaded source,
+actual invocation, a required reference and a bundled script separately
+in the App and CLI. Report discovery and invocation independently from
+any workflow gate. Keep the control and candidate transcripts separate.
