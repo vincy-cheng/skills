@@ -180,6 +180,36 @@ A future host must add a declaration with the same fields: tool, roles, mode, su
 
 ## Saved role records
 
+### Preserve choices across configuration changes
+
+For a legacy project, compare the project-only selection with the inherited
+selection before the first affected dispatch. Include early config-only
+reviews. If they differ, show both routes and sources and stop until the
+user chooses inheritance or preservation. Preserve by using project-only
+rules. Record that decision for the run, scoped to the affected sources.
+Never silently migrate settings or write role records for config-only
+reviews. Recheck if those inputs change.
+
+Use `resolve --saved` for confirmed roles on resume, retry and repair.
+Validate saved records first. Resolve a current step group before a
+saved choice, but never expand a changed alias to replace a saved role.
+For an unrecorded legacy role, use the same group-only lookup. Without
+a group, apply the original host rules with the original project settings
+and run selections. Ignore newly introduced alias and host defaults.
+Missing both record fields is legacy. An incomplete listed record is an
+error. Stop without altering the run on incompatible host or mode.
+
+Record every confirmed layered role, including overrides, using the five
+fields below. Keep the original request and put alias evidence (expanded
+route, selected source and alias source) in Mapping evidence alongside
+any required mapping proof. Preserve the exact ID when pinned. For a
+native tier use a tier marker such as `_(tier: flash)_` with its host
+and native mode. A tier never proves an exact ID. Store no credentials.
+
+Compare a running batch's pinned inputs, routes and ordered membership
+before recovery. Stop a changed batch and show the difference. After
+confirmation rerun the complete group in a fresh round. Never mix reports.
+
 At Step 5 confirmation, show each role's requested value and resolved tool, active host, host mode, resolved ID or applicable marker, every overridden default, applicable per-step reviewer groups, and Implementer context. Allow independent changes to the requested roles, models, and context in one confirmation. Resolve the confirmed choices through **Shared role routing** and **Host capabilities**; do not add another confirmation for each role or step group.
 
 Save the confirmed choices in two state fields together with the Roles block and existing model/context fields: a **Saved role record list** and one **Saved role records** entry for each listed role. Include every confirmed shared `codex:` selection and every explicit override away from a configured shared default, including a legacy lane or explicit CLI. Omit both fields when no role needs a record.

@@ -20,6 +20,10 @@ def require(path, pattern, label, body=None, flags=re.I | re.S):
     if not re.search(pattern, text, flags):
         errors.append(f"{path}:{label}")
 
+require("skills/new-feature/SKILL.md", r"## Resume.*?--saved.*?unlisted role", "resume:layered")
+require("skills/new-feature/SKILL.md", r"## Step 5 — Execute.*?--explain.*?only the selected route",
+        "step5:bounded-role-summary")
+
 # New-feature owns the workflow-wide context reuse rule.
 new_feature = Path("skills/new-feature/SKILL.md")
 reuse_body = ""

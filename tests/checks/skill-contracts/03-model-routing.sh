@@ -15,6 +15,10 @@ try:
 except FileNotFoundError:
     print(f"{rt}:missing")
 else:
+    for phrase in ("--saved", "unrecorded legacy role", "before the first affected dispatch",
+                   "alias evidence", "tier marker", "changed batch"):
+        if phrase not in text:
+            print(f"routing:missing-resume-rule:{phrase}")
     # lane grammar keywords + config schema example + resolution rule + sandbox + error contract
     for kw, name in ((r"claude:<name>", "routing:no-claude-lane"),
                      (r"cli:<tool>/<model>", "routing:no-cli-lane"),

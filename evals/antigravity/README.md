@@ -74,3 +74,26 @@ installation, denied permission and an unverified check. If a required
 capability is missing, block that route and report the role, requested
 model, original reason and correction. Do not switch execution modes.
 Keep installation, role verification and workflow completion separate.
+
+## Resume across configuration changes
+
+Use temporary global and project settings and isolated runs. Keep snapshots
+of the run, its index, configuration and any frozen review inputs. Record
+the actual dispatch request and worker identity across fresh sessions.
+
+1. Start a legacy run with no role records. Add a global alias and set it
+   as the reviewer default. Resume. Expect the original reviewer. Repeat
+   with only the tester recorded. The unlisted reviewer must still use the
+   legacy selection. Before a new run's first affected review, expect an
+   explicit choice to inherit or preserve the old project behavior.
+2. Confirm a role using an alias and override another role manually.
+   Remove the alias and retry, then repair. Check the saved routes, modes,
+   IDs or tiers and the manual override. No new default may replace them.
+3. Add an applicable main review group before a new batch. It takes
+   precedence. Change a member during recovery. Expect a stop, then a
+   complete fresh batch only after confirmation.
+4. Remove a required field from a listed record or switch to a host that
+   cannot execute its mode. Require no dispatch and no rewrite of choices.
+5. With no Python available, check the legacy-only path without global
+   settings. It must still work. Add an alias and require a clear stop.
+   Verify that normal briefs contain no unrelated models or settings.
