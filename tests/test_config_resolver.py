@@ -289,6 +289,20 @@ class ResolverTests(unittest.TestCase):
         data = self.call("resolve", "--step", "test", "--role", "tester", "--explain")
         self.assertNotIn("SECRET", str(data))
 
+    def test_global_reset_cannot_leave_dangling_alias(self):
+        self.write(self.global_file, {"models": {"fast": "codex:a"},
+                                      "roles": {"tester": "alias:fast"}})
+        self.write(self.local, {"models": {"fast": "codex:b"}})
+        self.call("preview", "--scope", "global", "--reset", "models", "fast", error="invalid")
+
+    def test_explain_includes_shared_alias_hidden_by_host(self):
+        self.write(self.global_file, {"models": {"fast": "codex:a", "other": "codex:unused"},
+                                      "roles": {"tester": "alias:fast"}})
+        self.write(self.local, {"hosts": {"antigravity": {"models": {"fast": "native:flash"}}}})
+        data = self.call("resolve", "--step", "test", "--role", "tester",
+                         "--explain", host="antigravity")
+        self.assertEqual(data["overridden_values"], {"global.models.fast": "codex:a"})
+
 
 if __name__ == "__main__":
     unittest.main()

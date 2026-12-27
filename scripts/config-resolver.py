@@ -174,6 +174,7 @@ def resolve(settings, project, host, step, role, saved=False, explain=False):
     kind, source, requests = next(options)
     routes = []
     sources = [source]
+    shadowed = {}
     for request in requests:
         if not isinstance(request, str) or not request or request.strip() != request:
             raise ConfigError(f"invalid selection in {source}")
@@ -183,10 +184,14 @@ def resolve(settings, project, host, step, role, saved=False, explain=False):
         routes.append(route)
         if origin:
             sources.append(origin)
+            if explain:
+                name = request[6:]
+                shared = settings["sources"].get(f"models.{name}")
+                if shared and shared != origin:
+                    shadowed[shared] = settings["models"][name]
     result = dict(role=role, kind=kind, routes=routes, sources=sources)
     if explain:
         result["requests"] = requests
-        shadowed = {}
         for option, key, values in options:
             if key in ("session", "run"):
                 continue
@@ -276,9 +281,6 @@ def preview(defaults, project, scope, reset, setting):
         if setting[-1] not in parent or parent[setting[-1]] != value:
             changed = setting
             parent[setting[-1]] = value
-        if scope == "global":
-            # Project overrides must not hide invalid defaults from other projects.
-            matrix(defaults, {})
         after = matrix(defaults, project)
         paths = []
     else:
@@ -310,6 +312,9 @@ def preview(defaults, project, scope, reset, setting):
             after = proposed
         else:
             parent[key] = old
+    if scope == "global" and (changed or removed):
+        # Project overrides must not hide invalid defaults from other projects.
+        matrix(defaults, {})
     changes = {k: {"before": v, "after": after[k]} for k, v in before.items()
                if v != after[k]}
     return dict(scope=scope, set=changed, remove=removed, equivalent=same_selection(before, after),
