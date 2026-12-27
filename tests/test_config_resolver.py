@@ -108,6 +108,78 @@ class ResolverTests(unittest.TestCase):
             self.write(self.global_file, data)
             self.call(error="global")
 
+    def resolve(self, role="reviewer", step="main_review", **kwargs):
+        return self.call("resolve", "--role", role, "--step", step, **kwargs)
+
+    def test_group_selection_and_lossless_alias(self):
+        model = "codex:vendor/fast:tag"
+        for step in ("red_team", "plan_review", "main_review", "focused_review"):
+            self.write(self.global_file, {"models": {"f": model},
+                       "shared_reviewers": {step: ["alias:f"]}})
+            self.write(self.local, {"codex_reviewers": {step: ["local"]},
+                                    "roles": {"reviewer": "codex:legacy"}})
+            data = self.resolve(step=step)
+            self.assertEqual(data["kind"], "group")
+            self.assertEqual(data["routes"], ["codex:local"])
+            other = self.resolve(host="claude", step=step)
+            self.assertEqual(other["routes"], [model])
+            self.assertIn("global.models.f", other["sources"])
+
+    def test_host_alias_and_legacy_defaults(self):
+        self.write(self.global_file, {
+            "models": {"fast": "codex:vendor/new:tag"},
+            "hosts": {"antigravity": {"models": {"fast": "native:flash"},
+                                      "roles": {"tester": "alias:fast"}}}})
+        self.write(self.local, {"roles": {"implementer": "alias:fast", "tester": "codex:old",
+                                          "reviewer": "claude:named"},
+                                "codex_reviewer_model": "native-id"})
+        self.assertEqual(self.resolve("tester", "test", host="antigravity")["routes"], ["native:flash"])
+        self.assertEqual(self.resolve("implementer", "execute")["routes"], ["codex:vendor/new:tag"])
+        self.assertEqual(self.resolve()["routes"], ["codex:native-id"])
+        self.assertEqual(self.resolve(host="claude")["routes"], ["claude:named"])
+        self.assertEqual(self.resolve(host="antigravity")["routes"], ["session"])
+
+    def test_bad_routes_block(self):
+        for routes in (["alias:missing"], ["alias:a", "codex:same"],
+                       ["codex:"], ["  "], ["inline"], ["cli:adapter/"], ["native:unknown"]):
+            self.write(self.local, {"models": {"a": "codex:same"},
+                                    "shared_reviewers": {"main_review": routes}})
+            self.resolve(error="invalid")
+        self.write(self.local, {"models": {"a": "alias:b", "b": "codex:secret"},
+                                "roles": {"reviewer": "alias:a"}})
+        self.resolve(error="invalid")
+
+    def test_summary_is_independent_of_unused_aliases(self):
+        data = {"models": {"chosen": "codex:exact"}, "roles": {"reviewer": "alias:chosen"}}
+        self.write(self.local, data)
+        before = self.resolve()
+        data["models"].update({f"extra{i}": f"codex:unused{i}" for i in range(1000)})
+        self.write(self.local, data)
+        self.assertEqual(before, self.resolve())
+        self.assertNotIn("unused", str(before))
+
+    def test_saved_role_does_not_need_old_alias(self):
+        data = {"roles": {"reviewer": "alias:gone"}}
+        self.write(self.local, data)
+        args = ("resolve", "--role", "reviewer", "--step", "main_review", "--saved")
+        self.assertEqual(self.call(*args)["kind"], "saved")
+        data["codex_reviewers"] = {"main_review": ["new-group"]}
+        self.write(self.local, data)
+        self.assertEqual(self.call(*args)["routes"], ["codex:new-group"])
+
+    def test_invalid_shared_role_is_not_a_legacy_default(self):
+        for route in ("bad-lane", "native:flash", "inline", "claude:", "cli:no-model"):
+            self.write(self.local, {"roles": {"reviewer": route}})
+            self.resolve(error="invalid")
+
+    def test_explain_identifies_overridden_values(self):
+        self.write(self.global_file, {"roles": {"tester": "codex:global"}})
+        self.write(self.local, {"roles": {"tester": "codex:local"}, "codex_tester_model": "old"})
+        data = self.call("resolve", "--step", "test", "--role", "tester", "--explain")
+        self.assertEqual(data["routes"], ["codex:local"])
+        self.assertIn("global.roles.tester", data["overridden_sources"])
+        self.assertIn("project.codex_tester_model", data["overridden_sources"])
+
 
 if __name__ == "__main__":
     unittest.main()

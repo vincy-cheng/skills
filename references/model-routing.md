@@ -94,6 +94,51 @@ Optional settings in `.dev-flow/config.json` (per-repo, gitignored, per-machine 
 
 ## Shared role routing
 
+### Layered preferences
+
+When global preferences or advanced project settings are present, resolve
+the active role from the trusted plugin installation. Use the existing
+legacy rules below unchanged for a legacy-only project without a global
+file. Stop if advanced resolution needs Python 3 or a file that is
+unavailable. Never approximate the result in the prompt.
+
+```sh
+python3 "$plugin/scripts/config-resolver.py" resolve --repo "$repo" --host antigravity --role reviewer --step main_review
+```
+
+Use `codex`, `claude` or `antigravity` for the active host. Pair
+`implementer` with `execute`, `tester` with `test`, and `reviewer` with
+the current review step. Use `--explain` at confirmation for requests and
+shadowed sources. Reserve `show` for explicit inspection. A candidate
+does not authorize a dispatch. Keep full settings out of worker briefs.
+
+Read `.dev-flow/config.json` first. Project `inherit_global: false` skips
+global access. Otherwise use `$XDG_CONFIG_HOME/dev-flow/config.json` when
+the base is absolute, or `~/.config/dev-flow/config.json`. Keep branch
+names, adapter executables and permissions project-local. Never store
+credentials in preferences.
+
+1. In each layer map legacy `codex_reviewers` and `reviewers` to the
+   corresponding Codex and Claude host groups. Reject conflicting active
+   definitions. Legacy Codex group members remain literal model IDs.
+2. Overlay project fields on matching global fields. Replace a step's
+   whole list. Host specificity takes priority across layers.
+3. Select `hosts.<host>.reviewers` for this step, then `shared_reviewers`,
+   then the applicable saved run selection, then `hosts.<host>.roles`,
+   shared `roles` requests and legacy host defaults. Use `--saved` when
+   reusing a saved choice. A winning group returns all members. A
+   `saved` result delegates to the saved record, never an empty vote.
+4. Expand an explicit `alias:fast` once from `hosts.<host>.models.fast`
+   or `models.fast`. Values are complete routes. A legacy bare ID stays
+   literal. Reject missing aliases, chains and duplicate resolved routes.
+   Apply the host capability check to every winner before dispatch.
+
+For example, a global `models.fast` of `codex:vendor/model:tag` can serve
+both implementation and testing. An Antigravity override of `native:flash`
+selects a tier only on that host. Never treat it as an exact ID.
+
+### Legacy shared requests
+
 A role opts in only through its literal `codex:` prefix. Split the value at the first colon only. The request is the remaining text verbatim. Keep slashes and later colons intact; `vendor/model:tag` remains unchanged, and `codex:vendor/model:tag` requests it exactly. Reject an empty, blank, or edge-whitespace ID before dispatch. Do not trim, normalize, translate, or guess an alias. A value without the literal prefix keeps legacy handling for that role, including `inline`, `session`, `claude:<name>`, supported explicit CLI choices, and configured custom adapters. On Codex, unprefixed reviewer lanes remain ignored, including `cli:codex/<model>`; only a literal `codex:<model>` request opts that reviewer into shared routing.
 
 Select the active host first, then resolve each role independently in this order:
