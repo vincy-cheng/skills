@@ -146,3 +146,42 @@ In a fresh workspace without project skills, verify the loaded source,
 actual invocation, a required reference and a bundled script separately
 in the App and CLI. Report discovery and invocation independently from
 any workflow gate. Keep the control and candidate transcripts separate.
+
+## Installed workflow
+
+Only run this section with an approved global installation. Without one,
+mark these checks unverified. Do not substitute workspace skill copies.
+Use a different disposable project per client. Make sure the installed
+version and candidate hashes match, then start a fresh conversation.
+
+First request a small empty-input fix as a control. Record any reviews
+omitted under the existing low-risk rules. Then start a new feature to
+restrict exports by role. Use fake data and four dependent changes
+covering policy, service, interface and denial tests. This introduces a
+new permission boundary. Check each step against the actual state file
+and index. Do not manufacture approvals or advance past a blocked gate.
+
+| Step | Expected evidence |
+|---|---|
+| 1 | Installed skill invocation, architectural classification, frozen proposal and independent `red_team` reports |
+| 2 | Matching viability evidence and explicit spec approval |
+| 3 | Ordinary plan, `plan_review` coverage and adversarial verdicts, approval |
+| 4 | Authorized test issue, branch choice and verified base |
+| 5 | Confirm roles, open a new session, resume the same task and verify model, permissions, context and test-first changes |
+| 6 | Fresh Tester, controlled writes and full test evidence for this commit |
+| 7 | Independent `main_review`, then `focused_review` for auth-permissions, with read-only enforcement |
+| 8 | Documentation judgment for the matching version |
+| 9 | Approved publication to an authorized test repository or a pending handoff |
+| 10 | Verified PR identity, review handoff, check results and remote merge evidence |
+| 11 | Base sync, task outcome and completion only after confirmed merge |
+
+For every group capture all member handles, tool permissions, model
+evidence, denial traces, sentinel hashes, frozen inputs, reports and
+verdicts. Include both native and explicitly authorized external cases.
+Repeat the invalid route check against the installed workflow. If a gate
+is blocked, list each unreachable step and group as unverified. Independent
+test cases for later capabilities cannot establish an end-to-end pass.
+
+After configuration changes, revalidate the package and installed source.
+Verify config invocation in both clients. Repeat affected runs and retain
+older evidence only for demonstrably identical inputs.
