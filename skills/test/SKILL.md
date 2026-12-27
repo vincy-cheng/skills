@@ -41,6 +41,11 @@ In dev-flow mode the orchestrator already asked the combined Roles ask at step 5
 
 ## Dispatch the tester subagent
 
+Apply [layered preferences](../../references/model-routing.md#layered-preferences)
+before legacy defaults. On Antigravity App or CLI follow
+[Antigravity dispatch](../../references/model-routing.md#antigravity-dispatch).
+Require a fresh Tester with a bounded writable workspace.
+
 Spawn **one** fresh tester subagent on the Tester lane. Never run the gate inline — fresh eyes are the point; the author of the work biases its own test review.
 
 **Lane shapes:**

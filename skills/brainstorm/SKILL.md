@@ -140,6 +140,11 @@ Present the design in sections scaled to their complexity — a few sentences if
 
 ## Model routing
 
+Apply [layered preferences](../../references/model-routing.md#layered-preferences)
+before legacy defaults. On Antigravity App or CLI follow
+[Antigravity dispatch](../../references/model-routing.md#antigravity-dispatch).
+Use the red_team group in a fresh independent context.
+
 Host selection, lane semantics, availability checks, and dispatch rules live in `references/model-routing.md` — the single source.
 
 Apply **[Shared role routing](../../references/model-routing.md#shared-role-routing)** and **[Host capabilities](../../references/model-routing.md#host-capabilities)** before every dispatch and retry; block on failure without substitution. Red-team routing is config-only: announce the resolved route before dispatch without a new prompt and create no saved role records.

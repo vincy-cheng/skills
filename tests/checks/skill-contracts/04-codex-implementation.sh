@@ -26,6 +26,10 @@ except OSError as error:
     print(f"new-feature:unreadable:{error}")
     sys.exit(0)
 state = section(nf, "State files")
+for skill in ("brainstorm", "plan", "new-feature", "execute-tasks", "test", "review"):
+    body = Path(f"skills/{skill}/SKILL.md").read_text()
+    if "model-routing.md#antigravity-dispatch" not in body:
+        print(f"{skill}:missing-antigravity-boundary")
 field_rules = nf[nf.index("Field rules:"):nf.index("### Index file")]
 step5 = section(nf, "Step 5")
 if "**Codex implementer model:**" not in state:

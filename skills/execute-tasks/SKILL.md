@@ -60,6 +60,11 @@ Example: "4 tasks, all in `new-feature.md` (one file, tightly coupled — each e
 
 ## Model routing
 
+Apply [layered preferences](../../references/model-routing.md#layered-preferences)
+before legacy defaults. On Antigravity App or CLI follow
+[Antigravity dispatch](../../references/model-routing.md#antigravity-dispatch).
+Keep inline explicit. Require a verified worker handle for shared follow-ups.
+
 Lane semantics, the `claude:<name>` resolution rule, availability checks, and the thin-driver flow live in `references/model-routing.md` — the single source; this skill does not re-derive them.
 
 Apply **[Shared role routing](../../references/model-routing.md#shared-role-routing)**, **[Host capabilities](../../references/model-routing.md#host-capabilities)**, and **[Saved role records](../../references/model-routing.md#saved-role-records)** before every dispatch and retry; block on failure without substitution.

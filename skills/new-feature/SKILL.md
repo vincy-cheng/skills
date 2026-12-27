@@ -249,6 +249,11 @@ Use the [approved behavior contract](../brainstorm/SKILL.md#spec-output) as the 
 
 ## Step 5 — Execute tasks (TDD)
 
+Apply [layered preferences](../../references/model-routing.md#layered-preferences)
+before legacy defaults. On Antigravity App or CLI follow
+[Antigravity dispatch](../../references/model-routing.md#antigravity-dispatch).
+Confirm each role and mode here. Revalidate the saved choices at every later gate.
+
 For layered preferences, use [shared role routing](../../references/model-routing.md#shared-role-routing)
 with `--explain` in the combined ask below. Show effective and overridden
 sources, model or tier, role mode and context. Save confirmed alias and

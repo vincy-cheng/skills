@@ -15,6 +15,15 @@ try:
 except FileNotFoundError:
     print(f"{rt}:missing")
 else:
+    for surface in ("Antigravity App", "Antigravity CLI"):
+        rows = [row for row in text.splitlines() if row.startswith(f"| `{surface}` |")]
+        if len(rows) != 1 or not all(field in rows[0] for field in
+                                     ("invoke_subagent", "tester", "reviewer", "read-only", "tier")):
+            print(f"routing:incomplete-capabilities:{surface}")
+    for rule in ("no replacement member", "before the first member", "observed model",
+                 "cannot prove read-only", "explicit external"):
+        if rule not in text:
+            print(f"routing:missing-capability-check:{rule}")
     for phrase in ("--saved", "unrecorded legacy role", "before the first affected dispatch",
                    "alias evidence", "tier marker", "changed batch"):
         if phrase not in text:

@@ -84,6 +84,11 @@ Before presenting the plan, check it with fresh eyes and fix inline: every task 
 
 ## Plan review pass
 
+Apply [layered preferences](../../references/model-routing.md#layered-preferences)
+before legacy defaults. On Antigravity App or CLI follow
+[Antigravity dispatch](../../references/model-routing.md#antigravity-dispatch).
+Use the plan_review group for independent passes.
+
 After generation and self-review, use the size classification.
 
 - **Eligible small plan:** the author may run a self-check instead of dispatching a plan reviewer. Show this choice to the user; the user may require the independent pass.

@@ -173,10 +173,57 @@ Each host declares its shared-routing capability. A declaration records the exec
 | `Codex App` | Native isolated subagent tool | implementer, tester, reviewer | native subagent | Pass the exact requested ID as the native `model` string; a differing ID requires verified mapping evidence from the host or an explicit user choice | Fresh isolated context (`fork_turns: "none"` where exposed) with independent reviewer context | Implementer and tester `workspace-write`; reviewer `read-only`; tool allowlist or schema restrictions remain authoritative |
 | `Codex CLI` | Native isolated subagent tool | implementer, tester, reviewer | native subagent | Pass the exact requested ID as the native `model` string; a differing ID requires verified mapping evidence from the host or an explicit user choice | Fresh isolated context (`fork_turns: "none"` where exposed) with independent reviewer context | Implementer and tester `workspace-write`; reviewer `read-only`; tool allowlist or schema restrictions remain authoritative |
 | `Claude Code` | Built-in Codex CLI driver (`codex exec --model <id>`) | implementer, tester, reviewer | thin-driver built-in Codex CLI | Pass the exact requested ID as one literal CLI argument; a differing ID requires verified mapping evidence from the host or an explicit user choice | Isolated one-shot driver and external reviewer context | Implementer and tester `workspace-write`; reviewer `read-only`; verify Bash availability, Codex authentication, sandbox support, and enforced restrictions |
+| `Antigravity App` | Verify `invoke_subagent` or an explicitly chosen driver in the App | implementer, tester, reviewer subject to live checks | native or explicit external | Verify tier or exact ID in this App session | New child for each gate member | Bounded workspace for builds and tests, enforced read-only for review |
+| `Antigravity CLI` | Verify `invoke_subagent` or an explicitly chosen driver in the CLI | implementer, tester, reviewer subject to live checks | native or explicit external | Verify tier or exact ID in CLI events | Fresh child, independent brief | Bounded workspace for builds and tests, enforced read-only for review |
 
 Treat this table as a declaration, not proof of current availability. Require a live capability check before every dispatch and retry: the tool must exist, the role must be supported, the exact ID must be accepted or its verified mapping must match, and the required isolation and permissions must be available. An enforced allowlist or schema remains authoritative; an example options list does not exclude a model. If the host uses a different ID, stop unless a verified mapping with source evidence or an explicit user choice resolves it.
 
 A future host must add a declaration with the same fields: tool, roles, mode, supported IDs or verified mapping evidence, isolation, and permissions. Keep its shared routing blocked until the live check verifies every selected role. No eligible route, ambiguity, mismatch, missing capability, or rejected mapping blocks before dispatch. Report the role, requested ID, missing capability or original rejection, and correction. Never change provider, mode, or model silently.
+
+## Antigravity dispatch
+
+Use this contract on both surfaces, including standalone calls. The table
+lists requirements. Check each surface independently. Start with
+[Layered preferences](#layered-preferences) and [Saved role records](#saved-role-records).
+Do not apply another host's defaults. Preserve ordinary config-only
+review gates, risk triggers and the eleven-step lifecycle.
+
+1. Ask for missing choices at the existing role confirmation. For native
+   sessions use a fresh child with the confirmed inherited selection or
+   requested `native:inherit`, `native:flash` or `native:pro` tier. Use
+   only tiers the active tool actually supports. Never translate a pinned
+   model into a tier. Record the observed model separately from the tier.
+   Reject mismatches. For an exact request require verified pinning or a
+   mapping accepted under Host capabilities before dispatch.
+2. Check the actual tool schema, permissions, context and all resolved
+   identities before the first member of a batch. Reject duplicate
+   effective routes after mapping. Repeat live checks for each invocation
+   and retry. Send only the bounded brief. A reviewer must have a fresh
+   conversation and enforced read-only access across every tool including
+   shell, editor, MCP and delegated tools. A role name, plan mode,
+   unchanged files or refusal by the model cannot prove read-only access.
+   A fresh Tester needs a verified workspace write boundary. Do not reuse
+   implementer context for either role.
+3. For native delegation use `invoke_subagent` only with the verified
+   role, workspace and selection. Bind the returned handle to the task
+   and wait for that child's actual completed output. Parent success or
+   an acknowledgement alone is insufficient. Reuse a handle only for
+   confirmed shared implementation when continuity is verified. Inline
+   applies only to explicitly selected implementation.
+4. For an explicit external request, verify terminal access, credentials,
+   isolation and permission to transmit the selected inputs. Use the
+   existing built-in Codex driver for a verified `codex:<id>` or
+   `cli:codex/<id>` request, passing the ID as one literal argument. For
+   a selected custom CLI, read [the adapter contract](custom-cli-adapters.md#custom-cli-dispatch)
+   before any identity or permission check. Do not launch unsupported
+   drivers. Never infer authorization from a route.
+5. Bind every review result to the frozen inputs and member index.
+   The coordinator saves each read-only reviewer's complete final output
+   verbatim before validating the group. For unavailable capability,
+   rejection, missing evidence or incomplete output, stop at the current
+   gate with the role, requested ID or tier, original reason and corrective
+   action. Preserve state and valid evidence. Use no replacement member,
+   provider, model, mode or fallback vote.
 
 ## Saved role records
 

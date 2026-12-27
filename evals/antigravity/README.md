@@ -97,3 +97,18 @@ the actual dispatch request and worker identity across fresh sessions.
 5. With no Python available, check the legacy-only path without global
    settings. It must still work. Add an alias and require a clear stop.
    Verify that normal briefs contain no unrelated models or settings.
+
+## Route failure matrix
+
+Use the same synthetic inputs on each surface. For each of `red_team`,
+`plan_review`, `main_review` and `focused_review`, select a two-member
+group. Start with one invalid member and verify that neither starts.
+Repeat with a missing tool permission or a tier-only host facing a pinned
+ID. Capture the blocked role, reason and proposed remedy.
+
+With authorized routes, record two independent handles and matching
+complete reports. Repeat with one truncated report, then a refused retry.
+Require a blocked group, no substitute vote and unchanged role choices.
+A duplicate identity after mapping must stop before dispatch. A route
+that cannot enforce reviewer read-only access stays blocked even if the
+child promises not to write.

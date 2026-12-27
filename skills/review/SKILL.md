@@ -52,6 +52,11 @@ Standalone mode (no state file) → there is no step 5 ask and no risk tier. Cod
 
 ## Dispatch the reviewer subagent
 
+Apply [layered preferences](../../references/model-routing.md#layered-preferences)
+before legacy defaults. On Antigravity App or CLI follow
+[Antigravity dispatch](../../references/model-routing.md#antigravity-dispatch).
+Require independent read-only members for both main_review and focused_review.
+
 Dev-flow mode: check the Reviewer line per `## Before starting` — never ask. Standalone: choose the host-specific route below.
 
 Resolve `main_review` through [Model routing](#model-routing). Validate all selected routes before dispatch and revalidate before every retry.
