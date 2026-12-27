@@ -73,6 +73,12 @@ def preferences(defaults, project, host, explain=False):
         values = mapping(obj.get(key, {}), f"{prefix}.{key}", allowed)
         target = result.setdefault(section, {})
         for name, value in values.items():
+            if (host == "codex" and section == "roles" and name == "reviewer"
+                    and not (isinstance(value, str) and value.startswith(("codex:", "alias:")))):
+                # Legacy Claude reviewer lanes, even malformed ones, never select Codex.
+                target.pop(name, None)
+                sources.pop("roles.reviewer", None)
+                continue
             routes = value if allowed == STEPS else [value]
             if not isinstance(routes, list) or not routes or any(
                 not isinstance(route, str) or not route or route.strip() != route
@@ -81,7 +87,7 @@ def preferences(defaults, project, host, explain=False):
                 raise ConfigError(f"invalid value in {prefix}.{key}")
             field = f"{section}.{name}"
             if explain and field in sources:
-                result.setdefault("overrides", {})[field] = sources[field]
+                result.setdefault("overrides", {})[field] = (sources[field], target[name])
             target[name] = value
             sources[field] = f"{prefix}.{key}.{name}"
 
@@ -99,10 +105,13 @@ def preferences(defaults, project, host, explain=False):
         if key in layer:
             legacy = mapping(layer[key], f"{scope}.{key}", STEPS)
             groups = active.get("reviewers", {})
-            for step in legacy.keys() & groups.keys():
-                if legacy[step] != groups[step]:
-                    raise ConfigError(f"conflicting {scope} groups for {step}")
             merge("reviewers", layer, key, scope, STEPS)
+            for step in legacy.keys() & groups.keys():
+                routes = legacy[step]
+                if host == "codex":
+                    routes = ["codex:" + model for model in routes]
+                if routes != groups[step]:
+                    raise ConfigError(f"conflicting {scope} groups for {step}")
     return result
 
 
@@ -177,11 +186,20 @@ def resolve(settings, project, host, step, role, saved=False, explain=False):
     result = dict(role=role, kind=kind, routes=routes, sources=sources)
     if explain:
         result["requests"] = requests
-        shadowed = [item[1] for item in options if item[1] != "session"]
-        for field, previous in settings.get("overrides", {}).items():
-            if settings["sources"][field] in sources + shadowed:
-                shadowed.append(previous)
-        result["overridden_sources"] = shadowed
+        shadowed = {}
+        for option, key, values in options:
+            if key in ("session", "run"):
+                continue
+            value = values if option == "group" else values[0]
+            if option == "legacy" and not isinstance(value, str):
+                value = None
+            shadowed[key] = value
+        for field, (previous, value) in settings.get("overrides", {}).items():
+            current = settings["sources"].get(field)
+            if current in sources or current in shadowed:
+                shadowed[previous] = value
+        result["overridden_sources"] = list(shadowed)
+        result["overridden_values"] = shadowed
     return result
 
 
@@ -258,6 +276,9 @@ def preview(defaults, project, scope, reset, setting):
         if setting[-1] not in parent or parent[setting[-1]] != value:
             changed = setting
             parent[setting[-1]] = value
+        if scope == "global":
+            # Project overrides must not hide invalid defaults from other projects.
+            matrix(defaults, {})
         after = matrix(defaults, project)
         paths = []
     else:

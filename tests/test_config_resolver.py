@@ -170,13 +170,39 @@ class ResolverTests(unittest.TestCase):
     def test_invalid_shared_role_is_not_a_legacy_default(self):
         for route in ("bad-lane", "native:flash", "inline", "claude:", "cli:no-model"):
             self.write(self.local, {"roles": {"reviewer": route}})
+            self.resolve(host="claude", error="invalid")
+        for route in ("codex:", "alias:missing"):
+            self.write(self.local, {"roles": {"reviewer": route}})
             self.resolve(error="invalid")
+
+    def test_codex_ignores_malformed_legacy_reviewer(self):
+        self.write(self.global_file, {})
+        for lane in ("claude:", "cli:no-model", "", None):
+            self.write(self.local, {"roles": {"reviewer": lane}, "codex_reviewer_model": "a"})
+            self.assertEqual(self.resolve()["routes"], ["codex:a"])
+
+    def test_same_layer_group_conflicts_compare_full_routes(self):
+        data = {"codex_reviewers": {"main_review": ["a"]},
+                "hosts": {"codex": {"reviewers": {"main_review": ["codex:a"]}}}}
+        self.write(self.local, data)
+        self.assertEqual(self.resolve()["routes"], ["codex:a"])
+        data["codex_reviewers"]["main_review"] = ["codex:a"]
+        self.write(self.local, data)
+        self.resolve(error="conflicting")
+
+    def test_global_preview_rejects_shadowed_invalid_setting(self):
+        self.write(self.local, {"models": {"fast": "codex:a"}})
+        self.call("preview", "--scope", "global", "--set", "models", "fast",
+                  value='"alias:loop"', error="invalid")
 
     def test_explain_identifies_overridden_values(self):
         self.write(self.global_file, {"roles": {"tester": "codex:global"}})
         self.write(self.local, {"roles": {"tester": "codex:local"}, "codex_tester_model": "old"})
         data = self.call("resolve", "--step", "test", "--role", "tester", "--explain")
         self.assertEqual(data["routes"], ["codex:local"])
+        self.assertEqual(data["overridden_values"]["global.roles.tester"], "codex:global")
+        self.assertEqual(data["overridden_values"]["project.codex_tester_model"], "old")
+        self.assertNotIn("overridden_values", self.resolve("tester", "test"))
         self.assertIn("global.roles.tester", data["overridden_sources"])
         self.assertIn("project.codex_tester_model", data["overridden_sources"])
 
@@ -256,6 +282,12 @@ class ResolverTests(unittest.TestCase):
         change = self.call(*args, value='"codex:new"')
         self.assertEqual(change["set"], ["models", "fast"])
         self.assertEqual(change["changes"], {})
+
+    def test_explain_does_not_expose_malformed_legacy_objects(self):
+        self.write(self.local, {"roles": {"tester": "codex:local"},
+                                "codex_tester_model": {"token": "SECRET"}})
+        data = self.call("resolve", "--step", "test", "--role", "tester", "--explain")
+        self.assertNotIn("SECRET", str(data))
 
 
 if __name__ == "__main__":
