@@ -185,11 +185,126 @@ def resolve(settings, project, host, step, role, saved=False, explain=False):
     return result
 
 
+def matrix(defaults, project):
+    """Return all role defaults (including the fallback reviewer) and groups."""
+    rows = {}
+    for host in HOSTS:
+        settings = preferences(defaults, project, host)
+        for section in ("models", "host_models"):
+            for name, route in settings[section].items():
+                if not name.strip() or name != name.strip() or not any(
+                    valid_route(route, "reviewer", h)
+                    for h in (HOSTS if section == "models" else (host,))
+                ):
+                    raise ConfigError("invalid model alias definition")
+        for step, role in (("execute", "implementer"), ("test", "tester"),
+                           ("reviewer", "reviewer"), *((s, "reviewer") for s in STEPS)):
+            rows[f"{host}.{step}"] = resolve(settings, project, host, step, role)
+    return rows
+
+
+def same_selection(before, after):
+    return all(row["routes"] == after[key]["routes"] and
+               row["kind"] == after[key]["kind"] for key, row in before.items())
+
+
+def preference_paths(config):
+    for section in ("models", "roles", "shared_reviewers", "codex_reviewers", "reviewers"):
+        for key in config.get(section, {}):
+            yield [section, key]
+    for host, obj in config.get("hosts", {}).items():
+        for section in ("models", "roles", "reviewers"):
+            for key in obj.get(section, {}):
+                yield ["hosts", host, section, key]
+
+
+def get_parent(config, path):
+    for key in path[:-1]:
+        config = config.get(key, {})
+    return config
+
+
+def validate_path(path):
+    shared = len(path) == 2 and path[0] in GLOBAL_KEYS - {"hosts"}
+    specific = (len(path) == 4 and path[0] == "hosts" and path[1] in HOSTS
+                and path[2] in ("models", "roles", "reviewers"))
+    if not (shared or specific) or not path[-1].strip():
+        raise ConfigError("invalid preference path")
+    section, key = path[-2:]
+    if section != "models" and key not in (ROLES if section == "roles" else STEPS):
+        raise ConfigError("invalid preference field")
+
+
+def preview(defaults, project, scope, reset, setting):
+    if scope == "global" and not project.get("inherit_global", True):
+        raise ConfigError("global inheritance disabled")
+    if scope == "global" and not (reset or setting):
+        raise ConfigError("migrate applies to project settings only")
+    before = matrix(defaults, project)
+    after = before
+    target = project if scope == "project" else defaults
+    removed = []
+    changed = []
+    if reset or setting:
+        validate_path(reset or setting)
+    if setting:
+        parent = target
+        for key in setting[:-1]:
+            parent = parent.setdefault(key, {})
+        try:
+            value = json.load(sys.stdin, object_pairs_hook=unique_object)
+        except (ValueError, RecursionError):
+            raise ConfigError("invalid setting JSON") from None
+        if setting[-1] not in parent or parent[setting[-1]] != value:
+            changed = setting
+            parent[setting[-1]] = value
+        after = matrix(defaults, project)
+        paths = []
+    else:
+        paths = [reset] if reset else list(preference_paths(target))
+    for path in paths:
+        parent = get_parent(target, path)
+        key = path[-1]
+        if key not in parent:
+            continue
+        if not reset:
+            inherited = get_parent(defaults, path)
+            if key not in inherited:
+                continue
+            # Don't infer equivalence from a hidden or unused project choice.
+            source = "project." + ".".join(path)
+            active = any(source in row["sources"] for row in after.values())
+            if parent[key] != inherited[key] and (not active or path[-2] == "models"):
+                continue
+        old = parent.pop(key)
+        try:
+            proposed = matrix(defaults, project)
+        except ConfigError:
+            parent[key] = old
+            if reset:
+                raise
+            continue
+        if reset or same_selection(before, proposed):
+            removed.append(path)
+            after = proposed
+        else:
+            parent[key] = old
+    changes = {k: {"before": v, "after": after[k]} for k, v in before.items()
+               if v != after[k]}
+    return dict(scope=scope, set=changed, remove=removed, equivalent=same_selection(before, after),
+                changes=changes)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("show", "resolve"))
+    parser.add_argument("action", choices=("show", "resolve", "preview"))
     parser.add_argument("--repo", required=True, type=Path)
-    parser.add_argument("--host", required=True, choices=HOSTS)
+    parser.add_argument("--host", choices=HOSTS)
+    parser.add_argument("--scope", choices=("project", "global"), default="project")
+    edits = parser.add_mutually_exclusive_group()
+    edits.add_argument("--migrate", action="store_true")
+    edits.add_argument("--reset", nargs="+")
+    edits.add_argument("--set", dest="setting", nargs="+")
     parser.add_argument("--step", choices=(*STEPS, "execute", "test"))
     parser.add_argument("--role", choices=ROLES)
     parser.add_argument("--saved", action="store_true")
@@ -199,7 +314,14 @@ def main():
         if not args.repo.is_dir():
             raise ConfigError("missing project directory")
         defaults, project = read_layers(args.repo)
-        result = preferences(defaults, project, args.host, args.explain)
+        if args.action == "preview":
+            if not (args.migrate or args.reset or args.setting):
+                raise ConfigError("preview requires --migrate, --reset or --set")
+            result = preview(defaults, project, args.scope, args.reset, args.setting)
+        else:
+            if not args.host or args.migrate or args.reset or args.setting:
+                raise ConfigError("select a host and omit edit options")
+            result = preferences(defaults, project, args.host, args.explain)
         if args.action == "resolve":
             expected = {"execute": "implementer", "test": "tester"}.get(args.step, "reviewer")
             if not args.step or args.role != expected:

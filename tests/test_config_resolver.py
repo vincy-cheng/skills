@@ -25,11 +25,11 @@ class ResolverTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data), encoding="utf-8")
 
-    def call(self, *args, host="codex", repo=None, error=None):
+    def call(self, *args, host="codex", repo=None, error=None, value=None):
         proc = subprocess.run(
             [sys.executable, str(SCRIPT), *(args or ["show"]), "--repo",
              str(repo or self.repo), "--host", host],
-            env=self.env, capture_output=True, text=True, timeout=5,
+            env=self.env, input=value, capture_output=True, text=True, timeout=5,
         )
         if error:
             self.assertNotEqual(proc.returncode, 0)
@@ -179,6 +179,83 @@ class ResolverTests(unittest.TestCase):
         self.assertEqual(data["routes"], ["codex:local"])
         self.assertIn("global.roles.tester", data["overridden_sources"])
         self.assertIn("project.codex_tester_model", data["overridden_sources"])
+
+    def test_migrate_is_read_only_and_conservative(self):
+        self.write(self.global_file, {"models": {"fast": "codex:f"},
+                                    "roles": {"tester": "alias:fast"},
+                                    "hosts": {"codex": {"reviewers": {"main_review": ["codex:a", "codex:b"]}}}})
+        project = {"models": {"fast": "codex:f", "unique": "codex:u"},
+                   "roles": {"tester": "codex:f", "reviewer": "codex:project"},
+                   "codex_reviewers": {"main_review": ["b", "a"]}, "other": "SECRET"}
+        self.write(self.local, project)
+        before = self.local.read_bytes()
+        data = self.call("preview", "--migrate")
+        self.assertEqual(data["remove"], [["models", "fast"], ["roles", "tester"]])
+        self.assertTrue(data["equivalent"])
+        self.assertNotIn("SECRET", str(data))
+        self.assertEqual(before, self.local.read_bytes())
+        for section, key in data["remove"]:
+            del project[section][key]
+        self.write(self.local, project)
+        self.assertEqual(self.call("preview", "--migrate")["remove"], [])
+
+    def test_migrate_respects_host_alias_and_opt_out(self):
+        self.write(self.global_file, {"models": {"quick": "codex:same"},
+                                    "roles": {"tester": "alias:quick"},
+                                    "hosts": {"antigravity": {"models": {"quick": "native:flash"}}}})
+        self.write(self.local, {"roles": {"tester": "codex:same"}})
+        self.assertEqual(self.call("preview", "--migrate")["remove"], [])
+        self.write(self.local, {"inherit_global": False, "roles": {"tester": "codex:same"}})
+        self.assertEqual(self.call("preview", "--migrate")["remove"], [])
+        self.call("preview", "--scope", "global", "--reset", "roles", "tester", error="disabled")
+
+    def test_reset_reports_changes_for_selected_path_only(self):
+        self.write(self.global_file, {"roles": {"tester": "codex:default"}})
+        self.write(self.local, {"roles": {"tester": "codex:local", "reviewer": "codex:keep"}})
+        data = self.call("preview", "--reset", "roles", "tester")
+        self.assertEqual(data["remove"], [["roles", "tester"]])
+        self.assertFalse(data["equivalent"])
+        self.assertEqual(set(data["changes"]), {"codex.test", "claude.test", "antigravity.test"})
+        self.assertEqual(data["changes"]["claude.test"]["after"]["routes"], ["codex:default"])
+        self.assertEqual(self.call("preview", "--reset", "models", "unknown")["remove"], [])
+        self.call("preview", "--reset", "cli_adapters", "local", error="invalid")
+
+    def test_preview_refuses_unresolved_or_shadowed_values(self):
+        self.write(self.local, {"roles": {"tester": "alias:missing"}})
+        self.call("preview", "--migrate", error="invalid")
+        self.write(self.local, {"roles": {"tester": "codex:not-shared"}})
+        self.write(self.global_file, {"roles": {"tester": "codex:shared"},
+            "hosts": {h: {"roles": {"tester": "codex:specific"}}
+                      for h in ("codex", "claude", "antigravity")}})
+        self.assertEqual(self.call("preview", "--migrate")["remove"], [])
+
+    def test_setting_preview_uses_stdin_and_never_writes(self):
+        self.write(self.global_file, {"roles": {"reviewer": "codex:global"}})
+        self.write(self.local, {"unknown": "SECRET"})
+        old = self.local.read_bytes()
+        args = ("preview", "--set", "hosts", "antigravity", "roles", "reviewer")
+        data = self.call(*args, value='"native:flash"')
+        self.assertEqual(data["changes"]["antigravity.main_review"]["after"]["routes"],
+                         ["native:flash"])
+        self.assertNotIn("SECRET", str(data))
+        self.assertEqual(self.local.read_bytes(), old)
+        self.call(*args, value='"alias:missing"', error="invalid")
+        self.call("preview", "--set", "models", "fast", value='"alias:loop"', error="invalid")
+        self.call("preview", "--set", "token", "name", value='"SECRET"', error="invalid")
+
+    def test_unused_invalid_preferences_are_not_removed(self):
+        bad = {"models": {"slow": "alias:chain"}}
+        self.write(self.global_file, bad)
+        self.write(self.local, bad)
+        self.call("preview", "--migrate", error="invalid")
+
+    def test_preview_distinguishes_unused_edit_from_no_op(self):
+        self.write(self.local, {"models": {"fast": "codex:old"}})
+        args = ("preview", "--set", "models", "fast")
+        self.assertEqual(self.call(*args, value='"codex:old"')["set"], [])
+        change = self.call(*args, value='"codex:new"')
+        self.assertEqual(change["set"], ["models", "fast"])
+        self.assertEqual(change["changes"], {})
 
 
 if __name__ == "__main__":
