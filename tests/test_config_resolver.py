@@ -338,6 +338,22 @@ class ResolverTests(unittest.TestCase):
         self.assertEqual(resumed["kind"], "saved")
         self.assertEqual(resumed["sources"], ["run"])
 
+    def test_confirm_reviewer_default_independently_of_all_four_groups(self):
+        groups = {step: ["codex:" + step]
+                  for step in ("red_team", "plan_review", "main_review", "focused_review")}
+        self.write(self.global_file, {"shared_reviewers": groups, "models": {"fast": "codex:a"},
+                                      "roles": {"reviewer": "alias:fast"}})
+        self.write(self.local, {"hosts": {"antigravity": {"models": {"fast": "native:flash"}}}})
+        data = self.call("resolve", "--role", "reviewer", "--step", "reviewer",
+                         "--explain", host="antigravity")
+        self.assertEqual(data["kind"], "default")
+        self.assertEqual(data["routes"], ["native:flash"])
+        self.assertEqual(data["requests"], ["alias:fast"])
+        self.assertEqual(data["sources"], ["global.roles.reviewer",
+                                          "project.hosts.antigravity.models.fast"])
+        for step, expected in groups.items():
+            self.assertEqual(self.resolve(step=step, host="antigravity")["routes"], expected)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -6,7 +6,12 @@ before legacy defaults. On Antigravity App or CLI follow
 Confirm each role and mode here. Revalidate the saved choices at every later gate.
 
 For layered preferences, use [shared role routing](../../../references/model-routing.md#shared-role-routing)
-with `--explain` in the combined ask below. Show effective and overridden
+with `--explain` in the combined ask below. Resolve the Reviewer default
+with `--role reviewer --step reviewer` even when every group is configured.
+Show applicable step groups separately using their actual step names.
+Save the confirmed default, never a group member in its place. For each
+review dispatch use its actual step and enforce group precedence.
+Show effective and overridden
 sources, model or tier, role mode and context. Save confirmed alias and
 tier evidence under the existing records contract. Pass only the selected route
 and necessary task inputs to each worker. Never attach the model catalog.

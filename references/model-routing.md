@@ -108,7 +108,9 @@ python3 "$plugin/scripts/config-resolver.py" resolve --repo "$repo" --host antig
 
 Use `codex`, `claude` or `antigravity` for the active host. Pair
 `implementer` with `execute`, `tester` with `test`, and `reviewer` with
-the current review step. Use `--explain` at confirmation for requests and
+the current review step. For confirmation of the standalone reviewer
+default use `--role reviewer --step reviewer`. This lookup skips groups
+and must never select a review dispatch. Use `--explain` at confirmation for requests and
 shadowed sources. Reserve `show` for explicit inspection. A candidate
 does not authorize a dispatch. Keep full settings out of worker briefs.
 

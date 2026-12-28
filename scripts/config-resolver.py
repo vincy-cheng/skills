@@ -333,7 +333,7 @@ def main():
     edits.add_argument("--migrate", action="store_true")
     edits.add_argument("--reset", nargs="+")
     edits.add_argument("--set", dest="setting", nargs="+")
-    parser.add_argument("--step", choices=(*STEPS, "execute", "test"))
+    parser.add_argument("--step", choices=(*STEPS, "execute", "test", "reviewer"))
     parser.add_argument("--role", choices=ROLES)
     parser.add_argument("--saved", action="store_true")
     parser.add_argument("--explain", action="store_true")
