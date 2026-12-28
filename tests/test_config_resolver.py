@@ -354,6 +354,33 @@ class ResolverTests(unittest.TestCase):
         for step, expected in groups.items():
             self.assertEqual(self.resolve(step=step, host="antigravity")["routes"], expected)
 
+    def test_explain_keeps_shared_history_when_legacy_tester_is_inactive(self):
+        self.write(self.global_file, {"roles": {"tester": "codex:A", "implementer": "codex:other"}})
+        for lane in ("session", "claude:x"):
+            with self.subTest(lane=lane):
+                self.write(self.local, {"roles": {"tester": lane}, "codex_tester_model": "B"})
+                expected = {"project.roles.tester": lane, "global.roles.tester": "codex:A"}
+                data = self.call("resolve", "--role", "tester", "--step", "test", "--explain")
+                self.assertEqual(data["routes"], ["codex:B"])
+                self.assertEqual(data["sources"], ["project.codex_tester_model"])
+                self.assertEqual(data["overridden_values"], expected)
+                self.assertCountEqual(data["overridden_sources"], expected)
+                plain = self.resolve("tester", "test")
+                self.assertEqual(plain["routes"], data["routes"])
+                self.assertNotIn("overridden_values", plain)
+
+    def test_explain_ignored_reviewer_keeps_history_without_invalid_payloads(self):
+        self.write(self.global_file, {"roles": {"reviewer": "codex:A"}})
+        for lane in ("claude:x", {"token": "SECRET"}):
+            self.write(self.local, {"roles": {"reviewer": lane}, "codex_reviewer_model": "B"})
+            data = self.call("resolve", "--role", "reviewer", "--step", "reviewer", "--explain")
+            self.assertEqual(data["routes"], ["codex:B"])
+            expected = {"global.roles.reviewer": "codex:A"}
+            if isinstance(lane, str):
+                expected["project.roles.reviewer"] = lane
+            self.assertEqual(data["overridden_values"], expected)
+            self.assertNotIn("SECRET", str(data))
+
 
 if __name__ == "__main__":
     unittest.main()

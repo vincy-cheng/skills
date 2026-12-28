@@ -73,11 +73,18 @@ def preferences(defaults, project, host, explain=False):
         values = mapping(obj.get(key, {}), f"{prefix}.{key}", allowed)
         target = result.setdefault(section, {})
         for name, value in values.items():
+            field = f"{section}.{name}"
+            history = None
+            if explain and field in sources:
+                history = result.setdefault("overrides", {}).setdefault(field, {})
+                history[sources[field]] = target[name]
             if (host == "codex" and section == "roles" and name == "reviewer"
                     and not (isinstance(value, str) and value.startswith(("codex:", "alias:")))):
                 # Legacy Claude reviewer lanes, even malformed ones, never select Codex.
+                if history and isinstance(value, str) and valid_route(value, name, "claude"):
+                    history[f"{prefix}.{key}.{name}"] = value
                 target.pop(name, None)
-                sources.pop("roles.reviewer", None)
+                sources.pop(field, None)
                 continue
             routes = value if allowed == STEPS else [value]
             if not isinstance(routes, list) or not routes or any(
@@ -85,10 +92,6 @@ def preferences(defaults, project, host, explain=False):
                 for route in routes
             ):
                 raise ConfigError(f"invalid value in {prefix}.{key}")
-            field = f"{section}.{name}"
-            if explain and field in sources:
-                history = result.setdefault("overrides", {}).setdefault(field, {})
-                history[sources[field]] = target[name]
             target[name] = value
             sources[field] = f"{prefix}.{key}.{name}"
 
@@ -202,6 +205,12 @@ def resolve(settings, project, host, step, role, saved=False, explain=False):
             shadowed[key] = value
         for field, history in settings.get("overrides", {}).items():
             current = settings["sources"].get(field)
+            # A project lane can mask a shared default without being a host candidate.
+            if field == f"roles.{role}" and not saved and current not in sources:
+                if current:
+                    shadowed[current] = settings["roles"][role]
+                shadowed.update(history)
+                continue
             if current in sources or current in shadowed:
                 shadowed.update(history)
         result["overridden_sources"] = list(shadowed)
