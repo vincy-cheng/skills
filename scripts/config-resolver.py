@@ -87,7 +87,8 @@ def preferences(defaults, project, host, explain=False):
                 raise ConfigError(f"invalid value in {prefix}.{key}")
             field = f"{section}.{name}"
             if explain and field in sources:
-                result.setdefault("overrides", {})[field] = (sources[field], target[name])
+                history = result.setdefault("overrides", {}).setdefault(field, {})
+                history[sources[field]] = target[name]
             target[name] = value
             sources[field] = f"{prefix}.{key}.{name}"
 
@@ -199,10 +200,10 @@ def resolve(settings, project, host, step, role, saved=False, explain=False):
             if option == "legacy" and not isinstance(value, str):
                 value = None
             shadowed[key] = value
-        for field, (previous, value) in settings.get("overrides", {}).items():
+        for field, history in settings.get("overrides", {}).items():
             current = settings["sources"].get(field)
             if current in sources or current in shadowed:
-                shadowed[previous] = value
+                shadowed.update(history)
         result["overridden_sources"] = list(shadowed)
         result["overridden_values"] = shadowed
     return result
@@ -216,8 +217,9 @@ def matrix(defaults, project):
         for section in ("models", "host_models"):
             for name, route in settings[section].items():
                 if not name.strip() or name != name.strip() or not any(
-                    valid_route(route, "reviewer", h)
+                    valid_route(route, role, h)
                     for h in (HOSTS if section == "models" else (host,))
+                    for role in ROLES
                 ):
                     raise ConfigError("invalid model alias definition")
         for step, role in (("execute", "implementer"), ("test", "tester"),

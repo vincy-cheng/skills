@@ -303,6 +303,28 @@ class ResolverTests(unittest.TestCase):
                          "--explain", host="antigravity")
         self.assertEqual(data["overridden_values"], {"global.models.fast": "codex:a"})
 
+    def test_explain_keeps_all_group_sources_with_equivalent_legacy_key(self):
+        def group(route):
+            return {"hosts": {"codex": {"reviewers": {"main_review": [route]}}}}
+        self.write(self.global_file, group("codex:a"))
+        self.write(self.local, dict(group("codex:b"), codex_reviewers={"main_review": ["b"]}))
+        data = self.call("resolve", "--role", "reviewer", "--step", "main_review", "--explain")
+        self.assertEqual(data["routes"], ["codex:b"])
+        self.assertEqual(data["overridden_values"], {
+            "global.hosts.codex.reviewers.main_review": ["codex:a"],
+            "project.hosts.codex.reviewers.main_review": ["codex:b"]})
+
+    def test_inline_alias_is_valid_only_for_implementation(self):
+        config = {"models": {"local": "inline"}, "roles": {"implementer": "alias:local"}}
+        self.write(self.local, config)
+        self.assertEqual(self.resolve("implementer", "execute")["routes"], ["inline"])
+        self.assertTrue(self.call("preview", "--reset", "roles", "tester")["equivalent"])
+        for role, step in (("tester", "test"), ("reviewer", "main_review")):
+            self.call("preview", "--set", "roles", role, value='"alias:local"', error="invalid")
+            self.write(self.local, dict(config, roles={role: "alias:local"}))
+            self.resolve(role, step, error="invalid")
+            self.write(self.local, config)
+
 
 if __name__ == "__main__":
     unittest.main()
