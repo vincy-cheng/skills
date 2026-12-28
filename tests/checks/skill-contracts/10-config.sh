@@ -23,3 +23,15 @@ if "$G" -Fq 'skills/config/SKILL.md' commands/config.md &&
 else
   bad "config integration or edit safeguards missing"
 fi
+
+native_contract=1
+for entry in skills/new-feature/references/state-fields.md skills/execute-tasks/SKILL.md skills/test/SKILL.md skills/review/SKILL.md; do
+  "$G" -Fq 'native:<tier>' "$entry" || native_contract=0
+done
+if [ "$native_contract" = 1 ] &&
+   "$G" -Fq 'Tester: native:flash' references/model-routing.md &&
+   "$G" -Fq 'Tester: native:flash' evals/antigravity/README.md; then
+  ok "Antigravity Roles accept saved native tiers across all role gates"
+else
+  bad "missing native tier record or resume contract"
+fi

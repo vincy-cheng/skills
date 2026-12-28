@@ -325,6 +325,19 @@ class ResolverTests(unittest.TestCase):
             self.resolve(role, step, error="invalid")
             self.write(self.local, config)
 
+    def test_saved_antigravity_tester_after_alias_removal(self):
+        data = {"roles": {"tester": "alias:fast"}, "models": {"fast": "native:flash"}}
+        self.write(self.local, data)
+        args = ("resolve", "--role", "tester", "--step", "test")
+        confirmed = self.call(*args, host="antigravity")
+        self.assertEqual(confirmed["routes"], ["native:flash"])
+        del data["models"]
+        self.write(self.local, data)
+        self.call(*args, host="antigravity", error="invalid alias")
+        resumed = self.call(*args, "--saved", host="antigravity")
+        self.assertEqual(resumed["kind"], "saved")
+        self.assertEqual(resumed["sources"], ["run"])
+
 
 if __name__ == "__main__":
     unittest.main()

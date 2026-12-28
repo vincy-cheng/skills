@@ -21,6 +21,7 @@ If running inside dev-flow (state file at `docs/features/.feature-states/<feat-n
 
 Dev-flow mode — read the state file's **Roles block** (the Tester line) before dispatching the tester:
 
+- On Antigravity only, accept `native:<tier>` with a matching [saved role record](../../references/model-routing.md#saved-role-records). Validate before dispatch and follow [Antigravity dispatch](../../references/model-routing.md#antigravity-dispatch).
 - Block has a Tester lane value (`session`, `claude:<name>`, `cli:<tool>/<model>`, `codex:<model>`) → dispatch on it per `## Model routing`.
 - A literal `codex:<model>` Tester request follows **Shared role routing**, **Host capabilities**, and **Saved role records** before dispatch.
 - Block missing, empty, or the Tester line absent → **stop; report "step 5's combined Roles ask was skipped"** — do not dispatch the tester, do not re-ask from this skill. Return to new-feature step 5 (the orchestrator asks and writes the picks, then re-invokes). A stop here is a visible gate failure, the same form as the Goal-status gate.

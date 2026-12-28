@@ -21,6 +21,7 @@ Then **verify the branch before any work**: the current branch (`git branch --sh
 
 Dev-flow mode — read the state file's **Roles block** (the Implementer line) before any task work:
 
+- On Antigravity only, accept `native:<tier>` with a matching [saved role record](../../references/model-routing.md#saved-role-records). Validate before dispatch and follow [Antigravity dispatch](../../references/model-routing.md#antigravity-dispatch).
 - Block has an Implementer lane value (`inline`, `session`, `claude:<name>`, `cli:<tool>/<model>`, `codex:<model>`) → dispatch per `## Model routing`.
 - A literal `codex:<model>` Implementer request follows **Shared role routing**, **Host capabilities**, and **Saved role records**, overriding a conflicting Implementer legacy default only.
 - Block missing, empty, or the Implementer line absent → **stop; report "step 5's combined Roles ask was skipped"** — do not do any task work, do not re-ask from this skill. Return to new-feature step 5 (the orchestrator asks and writes the picks, then re-invokes). A stop here is a visible gate failure, the same form as the Goal-status gate.

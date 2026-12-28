@@ -113,6 +113,14 @@ A duplicate identity after mapping must stop before dispatch. A route
 that cannot enforce reviewer read-only access stays blocked even if the
 child promises not to write.
 
+### Saved native tier
+
+Confirm Tester `alias:fast` mapped to `native:flash`. Check the Roles line
+`- Tester: native:flash` against the [saved record](../../references/model-routing.md#saved-role-records).
+Remove the alias and resume with `--saved`. Require the saved selection,
+then check live tier support and isolation before dispatch. A changed
+tier marker, missing record or another host must block without rewriting.
+
 ## Validate the installation candidate
 
 For a package-only run, stop after validation and inventory. Mark installation, update, installed discovery, resume and all installed role probes unverified for each surface. Compare the exported file hashes with the reviewed revision, including `skills/config/SKILL.md` and `scripts/config-resolver.py`.

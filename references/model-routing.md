@@ -246,6 +246,16 @@ and run selections. Ignore newly introduced alias and host defaults.
 Missing both record fields is legacy. An incomplete listed record is an
 error. Stop without altering the run on incompatible host or mode.
 
+Write the expanded route on each Roles line, never an `alias:` reference.
+On Antigravity only, `native:<tier>` is valid for all three roles when the
+tier is `inherit`, `flash` or `pro` and a matching saved record is present.
+For example, store `- Tester: native:flash` for an approved `alias:fast`
+that expands to that tier. Keep `Request: alias:fast`, `Mode: native`,
+`Resolved ID: _(tier: flash)_` and the expansion and sources in Mapping
+evidence. For a direct tier request keep the literal route in Request.
+Reject a missing or inconsistent record, unsupported tier or incompatible
+host before dispatch. Never derive a replacement from current aliases.
+
 Record every confirmed layered role, including overrides, using the five
 fields below. Keep the original request and put alias evidence (expanded
 route, selected source and alias source) in Mapping evidence alongside
