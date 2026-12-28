@@ -381,6 +381,28 @@ class ResolverTests(unittest.TestCase):
             self.assertEqual(data["overridden_values"], expected)
             self.assertNotIn("SECRET", str(data))
 
+    def test_reject_config_directory_and_file_links(self):
+        outside = self.home / "outside/config.json"
+        self.write(outside, {"roles": {"tester": "codex:SECRET"}})
+        for scope, path in (("project", self.local), ("global", self.global_file)):
+            path.parent.parent.mkdir(parents=True, exist_ok=True)
+            path.parent.symlink_to(outside.parent, target_is_directory=True)
+            self.resolve("tester", "test", error=scope)
+            path.parent.unlink()
+            path.parent.mkdir()
+            path.symlink_to(outside)
+            self.call(error=scope)
+            path.unlink()
+            path.symlink_to(outside.with_name("missing"))
+            self.call("preview", "--migrate", error=scope)
+            path.unlink()
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "requires a named pipe")
+    def test_fifo_is_not_read_as_config(self):
+        self.local.parent.mkdir()
+        os.mkfifo(self.local)
+        self.call(error="unreadable project config")
+
 
 if __name__ == "__main__":
     unittest.main()

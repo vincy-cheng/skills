@@ -116,7 +116,10 @@ does not authorize a dispatch. Keep full settings out of worker briefs.
 
 Read `.dev-flow/config.json` first. Project `inherit_global: false` skips
 global access. Otherwise use `$XDG_CONFIG_HOME/dev-flow/config.json` when
-the base is absolute, or `~/.config/dev-flow/config.json`. Keep branch
+the base is absolute, or `~/.config/dev-flow/config.json`. The resolver
+requires directory-relative opens and no-follow support. Use a regular
+file and a real `.dev-flow` or `dev-flow` directory under the selected
+base. Symlinks at either level and special files block resolution. Keep branch
 names, adapter executables and permissions project-local. Never store
 credentials in preferences.
 

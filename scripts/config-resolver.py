@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import stat
 import sys
 
 HOSTS = ("codex", "claude", "antigravity")
@@ -33,12 +34,29 @@ def mapping(value, label, allowed=None):
 
 
 def read_config(path, scope):
+    if not hasattr(os, "O_NOFOLLOW") or os.open not in os.supports_dir_fd:
+        raise ConfigError(f"safe {scope} config access unavailable")
     try:
-        text = path.read_text(encoding="utf-8")
+        # Pin the config directory so a rename cannot redirect the file lookup.
+        directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            before = os.stat(path.name, dir_fd=directory, follow_symlinks=False)
+            if not stat.S_ISREG(before.st_mode):
+                raise ConfigError(f"unreadable {scope} config")
+            flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+            try:
+                fd = os.open(path.name, flags, dir_fd=directory)
+            except FileNotFoundError:
+                raise ConfigError(f"changed {scope} config") from None
+            with os.fdopen(fd, encoding="utf-8") as stream:
+                opened = os.fstat(stream.fileno())
+                if not stat.S_ISREG(opened.st_mode) or not os.path.samestat(before, opened):
+                    raise ConfigError(f"changed {scope} config")
+                text = stream.read()
+        finally:
+            os.close(directory)
     except FileNotFoundError:
-        if not path.is_symlink():
-            return {}
-        raise ConfigError(f"dangling {scope} config")
+        return {}
     except (OSError, UnicodeError):
         raise ConfigError(f"unreadable {scope} config")
     try:
