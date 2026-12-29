@@ -6,10 +6,13 @@
 evidence_errs=$(python3 -B - <<'PY'
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
-new_feature = Path("skills/new-feature/SKILL.md").read_text()
+new_feature = read_skill(Path("skills/new-feature/SKILL.md"))
 test_skill = Path("skills/test/SKILL.md").read_text()
-review_skill = Path("skills/review/SKILL.md").read_text()
+review_skill = read_skill(Path("skills/review/SKILL.md"))
 
 required_fields = ("Repository", "Head SHA", "Base ref", "Base SHA", "Report path", "Verdict", "Time")
 state_section = new_feature.split("### Per-feature state file", 1)[-1].split("### Index file", 1)[0]
@@ -50,10 +53,13 @@ if [ -z "$evidence_errs" ]; then ok "test and review reports carry version-bound
 incremental_review_errs=$(python3 -B - <<'PY'
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
-new_feature = Path("skills/new-feature/SKILL.md").read_text()
+new_feature = read_skill(Path("skills/new-feature/SKILL.md"))
 pr_readiness = Path("skills/new-feature/references/pr-readiness.md").read_text()
-review = Path("skills/review/SKILL.md").read_text()
+review = read_skill(Path("skills/review/SKILL.md"))
 
 if not re.search(r"delegate.{0,240}pr-review.{0,80}validation subflow", pr_readiness, re.I | re.S):
     print("new-feature:step-10-does-not-delegate-post-pr-review")
@@ -92,9 +98,12 @@ if [ -z "$incremental_review_errs" ]; then ok "post-PR review reuses matching ev
 review_group_errs=$(python3 -B - <<'PY'
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
-review = Path("skills/review/SKILL.md").read_text()
-new_feature = Path("skills/new-feature/SKILL.md").read_text()
+review = read_skill(Path("skills/review/SKILL.md"))
+new_feature = read_skill(Path("skills/new-feature/SKILL.md"))
 
 main = re.search(r"^## Dispatch the reviewer subagent\s+(.*?)(?=^## The review )", review, re.M | re.S)
 main = main.group(1) if main else ""
@@ -139,9 +148,12 @@ PY
 blue_unified_errs=$(run_embedded_python_guard <<'PY'
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
-review = Path("skills/review/SKILL.md").read_text()
-new_feature = Path("skills/new-feature/SKILL.md").read_text()
+review = read_skill(Path("skills/review/SKILL.md"))
+new_feature = read_skill(Path("skills/new-feature/SKILL.md"))
 pr_readiness = Path("skills/new-feature/references/pr-readiness.md").read_text()
 open_pr = Path("skills/open-pr/SKILL.md").read_text()
 
@@ -237,9 +249,12 @@ fi
 # missing or unreadable reference without losing the current status.
 delivery_split_errs=$(run_embedded_python_guard <<'PY'
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 import re
 
-nf = Path("skills/new-feature/SKILL.md").read_text()
+nf = read_skill(Path("skills/new-feature/SKILL.md"))
 step10 = re.search(r"^## Step 10\b(.*?)(?=^## Step 11\b)", nf, re.M | re.S)
 step11 = re.search(r"^## Step 11\b(.*?)(?=^## Notes\b)", nf, re.M | re.S)
 step10_body = step10.group(1) if step10 else ""
@@ -265,8 +280,11 @@ PY
 first_publication_errs=$(python3 -B - <<'PY'
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
-text = Path("skills/new-feature/SKILL.md").read_text()
+text = read_skill(Path("skills/new-feature/SKILL.md"))
 resume = re.search(r"^## Resume\s+(.*?)(?=^## Preflight)", text, re.M | re.S)
 body = resume.group(1) if resume else ""
 if not re.search(r"successful lookup with zero matches.{0,300}Before authorizing Step 9.{0,120}current Step 8 evidence", body, re.I | re.S):
@@ -291,8 +309,11 @@ PY
 step10_errs=$(python3 -B - <<'PY'
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
-new_feature = Path("skills/new-feature/SKILL.md").read_text()
+new_feature = read_skill(Path("skills/new-feature/SKILL.md"))
 pr_readiness = Path("skills/new-feature/references/pr-readiness.md").read_text()
 test_skill = Path("skills/test/SKILL.md").read_text()
 body = pr_readiness
@@ -335,11 +356,14 @@ if [ -z "$step10_errs" ]; then ok "Step 10 checks remote PR status and required 
 repair_loop_errs=$(python3 -B - <<'PY'
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
-new_feature = Path("skills/new-feature/SKILL.md").read_text()
+new_feature = read_skill(Path("skills/new-feature/SKILL.md"))
 pr_readiness = Path("skills/new-feature/references/pr-readiness.md").read_text()
 open_pr = Path("skills/open-pr/SKILL.md").read_text()
-execute = Path("skills/execute-tasks/SKILL.md").read_text()
+execute = read_skill(Path("skills/execute-tasks/SKILL.md"))
 doc_fix = Path("skills/doc-fix/SKILL.md").read_text()
 resume = re.search(r"^## Resume\b(.*?)(?=^## Preflight\b)", new_feature, re.M | re.S)
 step9 = re.search(r"^## Step 9\b(.*?)(?=^## Step 10\b)", new_feature, re.M | re.S)
@@ -395,8 +419,11 @@ if [ -z "$repair_loop_errs" ]; then ok "Post-PR repair loops retain PR identity 
 # not invent criteria or turn missing UI evidence into a success claim.
 acceptance_evidence_errs=$(python3 -B - <<'PY'
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
-review = Path("skills/review/SKILL.md").read_text()
+review = read_skill(Path("skills/review/SKILL.md"))
 test = Path("skills/test/SKILL.md").read_text()
 open_pr = Path("skills/open-pr/SKILL.md").read_text()
 if "do not write a competing requirement set" not in review:
@@ -414,10 +441,13 @@ PY
 doc_checkpoint_errs=$(python3 -B - <<'PY'
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
-workflow = Path("skills/new-feature/SKILL.md").read_text()
+workflow = read_skill(Path("skills/new-feature/SKILL.md"))
 doc_fix = Path("skills/doc-fix/SKILL.md").read_text()
-review = Path("skills/review/SKILL.md").read_text()
+review = read_skill(Path("skills/review/SKILL.md"))
 step8 = re.search(r"^## Step 8\b(.*?)(?=^## Step 9\b)", workflow, re.M | re.S)
 body = step8.group(1) if step8 else ""
 if re.search(r"Invoke `dev-flow:doc-fix`", body):
@@ -452,8 +482,11 @@ PY
 # R4 must load both checklists in-process and in isolated reviewer briefs.
 architecture_errs=$(python3 -B - <<'PYARCH'
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
-review = Path("skills/review/SKILL.md").read_text()
+review = read_skill(Path("skills/review/SKILL.md"))
 reference = Path("skills/review/references/architecture.md")
 if not reference.is_file():
     print("architecture:missing-reference")
@@ -473,11 +506,14 @@ if [ -z "$architecture_errs" ]; then ok "R4 and isolated reviewers load both arc
 # Step 10 needs review evidence independently of remote readiness.
 if ! handoff_errs=$(python3 -B - <<'PY'
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
-orchestrator = Path("skills/new-feature/SKILL.md").read_text()
+orchestrator = read_skill(Path("skills/new-feature/SKILL.md"))
 pr_readiness = Path("skills/new-feature/references/pr-readiness.md").read_text()
 step10 = pr_readiness
-review = Path("skills/review/SKILL.md").read_text()
+review = read_skill(Path("skills/review/SKILL.md"))
 for phrase in ("## PR review handoff", "PR review pending handoff",
                "PR review started", "accepted dispatch"):
     if phrase not in step10:
@@ -507,11 +543,14 @@ fi
 if ! draft_readiness_errs=$(python3 -B - <<'PY'
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
-new_feature = Path("skills/new-feature/SKILL.md").read_text()
+new_feature = read_skill(Path("skills/new-feature/SKILL.md"))
 pr_readiness = Path("skills/new-feature/references/pr-readiness.md").read_text()
 open_pr = Path("skills/open-pr/SKILL.md").read_text()
-review = Path("skills/review/SKILL.md").read_text()
+review = read_skill(Path("skills/review/SKILL.md"))
 eval_prompt = Path("evals/new-feature/cases/08-pr-review-handoff/prompt.md").read_text()
 eval_grader = Path("evals/new-feature/cases/08-pr-review-handoff/graders/grader.md").read_text()
 step4 = re.search(r"^## Step 4\b(.*?)(?=^## Step 5\b)", new_feature, re.M | re.S)
@@ -570,8 +609,11 @@ fi
 if ! issue_sync_errs=$(python3 -B - <<'PY'
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
-new_feature = Path("skills/new-feature/SKILL.md").read_text()
+new_feature = read_skill(Path("skills/new-feature/SKILL.md"))
 pr_readiness = Path("skills/new-feature/references/pr-readiness.md").read_text()
 open_pr = Path("skills/open-pr/SKILL.md").read_text()
 eval_prompt = Path("evals/new-feature/cases/07-publication-and-closeout-recovery/prompt.md").read_text()
@@ -634,8 +676,11 @@ fi
 # Close-out restores the original base even when feature-branch cleanup is skipped.
 if ! base_sync_errs=$(python3 -B - <<'PY'
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
-orchestrator = Path("skills/new-feature/SKILL.md").read_text()
+orchestrator = read_skill(Path("skills/new-feature/SKILL.md"))
 close_out_ref = Path("skills/new-feature/references/close-out.md").read_text()
 close_out = close_out_ref
 issue = Path("skills/create-github-issue/SKILL.md").read_text()

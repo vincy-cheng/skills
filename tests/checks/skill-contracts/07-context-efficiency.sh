@@ -7,24 +7,28 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, "tests/lib")
-from sections import section
+from sections import read_skill, section
 
 errors = []
 
 def require(path, pattern, label, body=None, flags=re.I | re.S):
     try:
-        text = body if body is not None else Path(path).read_text()
+        text = body if body is not None else read_skill(Path(path))
     except FileNotFoundError:
         errors.append(f"{path}:missing")
         return
     if not re.search(pattern, text, flags):
         errors.append(f"{path}:{label}")
 
+require("skills/new-feature/SKILL.md", r"## Resume.*?--saved.*?unlisted role", "resume:layered")
+require("skills/new-feature/SKILL.md", r"## Step 5 — Execute.*?--explain.*?only the selected route",
+        "step5:bounded-role-summary")
+
 # New-feature owns the workflow-wide context reuse rule.
 new_feature = Path("skills/new-feature/SKILL.md")
 reuse_body = ""
 try:
-    reuse_body = section(new_feature.read_text(), "Context reuse")
+    reuse_body = section(read_skill(new_feature), "Context reuse")
 except FileNotFoundError:
     errors.append("skills/new-feature/SKILL.md:missing")
 if not reuse_body:
@@ -64,13 +68,13 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, "tests/lib")
-from sections import section
+from sections import read_skill, section
 
 errors = []
 
 def require(path, pattern, label, flags=re.I | re.S | re.M):
     try:
-        body = Path(path).read_text()
+        body = read_skill(Path(path))
     except FileNotFoundError:
         errors.append(f"{path}:missing")
         return
@@ -126,8 +130,8 @@ if not re.search(r"[Rr]epository.{0,240}HEAD SHA.{0,240}Base ref.{0,240}Base SHA
 require("skills/execute-tasks/SKILL.md", r"smallest targeted.{0,120}(?:RED|GREEN|check|test)", "targeted-implementation-checks")
 require("skills/execute-tasks/SKILL.md", r"task-completion checks?", "task-completion-checks")
 # Step 5 records targeted task checks; Step 6 independently owns the full suite.
-execution_skill = Path("skills/execute-tasks/SKILL.md").read_text()
-new_feature_skill = Path("skills/new-feature/SKILL.md").read_text()
+execution_skill = read_skill(Path("skills/execute-tasks/SKILL.md"))
+new_feature_skill = read_skill(Path("skills/new-feature/SKILL.md"))
 after_all_body = section(execution_skill, "After all tasks")
 step5_body = section(new_feature_skill, "Step 5")
 shared_body = section(execution_skill, "Shared: state-file updates")
@@ -199,7 +203,7 @@ for phrase in (
     "no unrelated conversation history",
     "one complete copy",
 ):
-    occurrences = sum(Path(path).read_text().lower().count(phrase) for path in chain_files)
+    occurrences = sum(read_skill(Path(path)).lower().count(phrase) for path in chain_files)
     if occurrences != 1:
         errors.append(f"dispatch-chain:{phrase}:{occurrences}-occurrences")
 
@@ -246,7 +250,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, "tests/lib")
-from sections import section
+from sections import read_skill, section
 
 errors = []
 
@@ -260,9 +264,9 @@ def role_line(body, role):
 
 style = Path("references/output-style.md").read_text()
 routing = Path("references/model-routing.md").read_text()
-review = Path("skills/review/SKILL.md").read_text()
+review = read_skill(Path("skills/review/SKILL.md"))
 test_skill = Path("skills/test/SKILL.md").read_text()
-execute_skill = Path("skills/execute-tasks/SKILL.md").read_text()
+execute_skill = read_skill(Path("skills/execute-tasks/SKILL.md"))
 routing_payload = section(routing, "Thin-driver flow")
 test_dispatch = section(test_skill, "Dispatch the tester subagent")
 execute_dispatch = section(execute_skill, "Subagent dispatch")

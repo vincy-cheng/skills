@@ -6,6 +6,12 @@ Codex-hosted dev-flow implementer and tester roles can use a custom adapter rout
 
 Run only after a configured custom `cli:<tool>/<model>` lane is selected. `references/model-routing.md` owns route selection and built-in CLI dispatch. This file owns the selected route's attempt, dispatch, result review, and custom reviewer identity details. If this file is missing or unreadable, stop and keep the selected route.
 
+On Antigravity, require an explicit custom route and verify the active
+surface against [Antigravity dispatch](model-routing.md#antigravity-dispatch).
+A global alias cannot supply a local executable or approve data transfer.
+Use the same attempt, permission and backend identity checks below.
+Block if the active surface cannot enforce them.
+
 ## Local configuration
 
 Add an absolute executable path to `.dev-flow/config.json`:

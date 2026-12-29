@@ -21,6 +21,7 @@ Then **verify the branch before any work**: the current branch (`git branch --sh
 
 Dev-flow mode — read the state file's **Roles block** (the Implementer line) before any task work:
 
+- On Antigravity only, accept `native:<tier>` with a matching [saved role record](../../references/model-routing.md#saved-role-records). Validate before dispatch and follow [Antigravity dispatch](../../references/model-routing.md#antigravity-dispatch).
 - Block has an Implementer lane value (`inline`, `session`, `claude:<name>`, `cli:<tool>/<model>`, `codex:<model>`) → dispatch per `## Model routing`.
 - A literal `codex:<model>` Implementer request follows **Shared role routing**, **Host capabilities**, and **Saved role records**, overriding a conflicting Implementer legacy default only.
 - Block missing, empty, or the Implementer line absent → **stop; report "step 5's combined Roles ask was skipped"** — do not do any task work, do not re-ask from this skill. Return to new-feature step 5 (the orchestrator asks and writes the picks, then re-invokes). A stop here is a visible gate failure, the same form as the Goal-status gate.
@@ -59,6 +60,11 @@ Signal to read: **task count**, **file spread** (how many files the tasks touch)
 Example: "4 tasks, all in `new-feature.md` (one file, tightly coupled — each edit builds on the prior's wording) → inline. Override to a subagent lane?"
 
 ## Model routing
+
+Apply [layered preferences](../../references/model-routing.md#layered-preferences)
+before legacy defaults. On Antigravity App or CLI follow
+[Antigravity dispatch](../../references/model-routing.md#antigravity-dispatch).
+Keep inline explicit. Require a verified worker handle for shared follow-ups.
 
 Lane semantics, the `claude:<name>` resolution rule, availability checks, and the thin-driver flow live in `references/model-routing.md` — the single source; this skill does not re-derive them.
 
@@ -100,33 +106,7 @@ For each unchecked task, in order. Use the smallest targeted RED/GREEN checks th
 
 ## Subagent dispatch — per-task loop (`session` / `claude:<name>` / `cli:<tool>/<model>`)
 
-Per-task subagent isolation: the implementer sees only its task, you stay clean for coordination. Use the routing reference’s isolated-worker brief boundary; this skill supplies only the task-specific inputs.
- Artifacts (briefs, reports) go under `docs/features/.sdd/<feat-name>/` — gitignored, same folder as everything else; cleanup at "After all tasks" preserves any report or **brief** still cited by the run's verification evidence, review reports, or open repair findings.
-
-**Context lifecycle (from the state file's Implementer context pick):** `per-task` runs the loop below as-is. Under `shared`, the first dispatch **starts the worker**; each later task is a **follow-up to that same worker** — the conversation carries the tasks' shared context (exact symbols, wording, decisions) instead of being rebuilt per dispatch. The loop shape is otherwise identical: one task at a time, and every task keeps its own brief, its own TDD cycle, its own report, and your coordinator check — shared context never merges task verification or report boundaries.
-
-For a confirmed local route such as Ollama, include **Local implementer verification** in the task brief.
-
-For each unchecked task, in order:
-
-1. **Write the brief** to `docs/features/.sdd/<feat-name>/task-N-brief.md` — the task's full text from the plan plus exact values (signatures, test cases, magic strings) the implementer must use verbatim. The brief is the single source of requirements; the dispatch prompt points to it, not the whole plan. Give fresh workers only the project links or excerpts needed for that task. On a `shared` follow-up, **do not re-send shared guidance already delivered and unchanged** (the worker has it); a follow-up brief carries only what changed since the last dispatch or could not be confirmed as delivered — if delivery of some prior guidance can't be confirmed, reload it rather than assume. This mirrors #107's context-reuse rules: reuse unchanged guidance, reload on change or on losing the ability to establish the version.
-2. **Before every dispatch — live recheck**: current branch equals the state's Base branch; note HEAD; check `git status --short` for dirty paths relevant to the task. On a `shared` **follow-up**, also re-confirm the existing worker is reachable (a follow-up to a lost worker is a stop, not a silent restart); the first `shared` dispatch *creates* the worker — host/model capability was verified at the pick, and each `per-task` dispatch creates a fresh worker by definition. Update the brief for what changed; never treat the orchestrator's memory as a substitute for live evidence.
-3. **Dispatch the implementer** with: (a) one line on where this task fits; (b) the brief path ("read this first — your requirements"); (c) interfaces/decisions from earlier tasks the brief can't know; (d) a report-file path `docs/features/.sdd/<feat-name>/task-N-report.md` and the report contract (full report written there; the coordinator reads it before acting; returns only status, commits, one-line test summary, concerns, the report path, and an **Execution model** line recording the configured native selection or explicit session default — never an actual backend identifier unless the tool exposes one). Dispatch with the selected lane's existing model rule. For native Codex implementation, use the confirmed choice through `## Model routing` and never choose a different model from task shape. In the dispatch prompt: "Follow clean code as you write — small single-purpose functions, descriptive names, no magic numbers; manage errors where the plan expects failure." Implementers follow `dev-flow:tdd` for their test cycle (watch the test fail first; honest assertions at public seams). **Never dispatch more than one implementer in parallel or while another writer could still act** — serial is a correctness rule (rationale in the "What not to do" entry below), and only one writer exists at any moment (a waiting task must not write or commit).
-4. **Handle the report:**
-   - **DONE** → review (step 5).
-   - **DONE_WITH_CONCERNS** → read concerns; address correctness/scope ones before review, note observations and proceed.
-   - For a custom adapter, finalize a valid **NEEDS_CONTEXT** report as `needs_context` or a valid ordinary implementation failure report as `worker_failed` through the [custom attempt interface](../../references/custom-cli-adapters.md#durable-custom-cli-attempt-interface). Record the terminal disposition and stop the task.
-   - For other subagent lanes, **NEEDS_CONTEXT** or an ordinary implementation failure → follow `references/model-routing.md`'s one diagnostic recovery for the same issue. Before dispatch, read and update the existing execution note and task report with the stable issue identity, original error, diagnosis, revised bounded brief, recovery-used marker, and result. Confirm diagnostic capability; if unconfirmed, stop and report. The one recovery retry retains the same confirmed model and other routing. The native selection stays unchanged; Claude Code and CLI keep their existing model rules, without automatic escalation. Send the revised handoff to the original worker using unchanged context, lane, and backend. If resume shows this same issue already used its opportunity, or the worker cannot receive the handoff, stop and report. A failed revised handoff also stops; a distinct root cause gets its own identity and is evaluated separately.
-   - **BLOCKED** from quota, identity, permissions, model/tool unavailability, or failed dispatch → preserve the original reason and stop immediately; these do not consume recovery. Never substitute a model, context, lane, or backend. Other blocked outcomes (task too large or plan defect) are surfaced or split only as the plan permits; no automatic model escalation or coordinator takeover.
-5. **Review the task yourself** — you hold cross-task context the implementer lacks.
-   - For a custom adapter, follow [Review a custom implementer result](../../references/custom-cli-adapters.md#review-a-custom-implementer-result) before authorizing finalization. Include the active claim when handing off an in-flow documentation fix.
-   - For other subagent lanes, read `git diff <BASE>..HEAD`, where BASE is the commit before the implementer ran.
-
-   Check task compliance, scope, integration with earlier tasks, leftover code, and known documentation. Confirm tests assert real behavior and failed for the expected reason before the fix. Use the explicit in-flow `dev-flow:doc-fix` procedure for required documentation edits. This task check precedes the independent step 7 review. Advance to step 6 after approval. For a rejected custom result, use its one-shot disposition. For other subagent lanes, follow the same bounded diagnostic-recovery rule with the original implementer.
-6. **Commit** — for a custom adapter, finalize the approved report and commit intent through the shared helper. Use its terminal record and commit SHA. For other routes, stage the task's files explicitly and commit via `dev-flow:commit`. A compliant implementer commit may be kept.
-7. **Update the state file** (shared rules above) — under `shared`, include the worker handle (how to reach it) and the current task scope in the execution note, so a resume or repair can recheck against live state.
-
-Keep your own context clean: everything you paste into a dispatch and everything a subagent prints back stays resident. Hand artifacts over as files (brief, report), not inline dumps.
+For every subagent task, read and follow [Worker dispatch and recovery](references/worker-loop.md). Stop if unavailable.
 
 ## Local implementer verification
 

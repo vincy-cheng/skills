@@ -6,13 +6,13 @@ import re
 from pathlib import Path
 import sys
 sys.path.insert(0, "tests/lib")
-from sections import section
+from sections import read_skill, section
 
 errors = []
 
 def require(path, pattern, label, body=None, flags=re.I | re.S | re.M):
     try:
-        text = body if body is not None else Path(path).read_text()
+        text = body if body is not None else read_skill(Path(path))
     except FileNotFoundError:
         errors.append(f"{path}:missing")
         return
@@ -27,7 +27,7 @@ for heading in ("Record format", "Collection procedure", "Comparison rules", "Re
 # Step 11 records the outcome file in close-out.
 new_feature = Path("skills/new-feature/SKILL.md")
 try:
-    skill_text = new_feature.read_text()
+    skill_text = read_skill(new_feature)
 except FileNotFoundError:
     errors.append("skills/new-feature/SKILL.md:missing")
     skill_text = ""

@@ -21,6 +21,7 @@ If running inside dev-flow (state file at `docs/features/.feature-states/<feat-n
 
 Dev-flow mode — read the state file's **Roles block** (the Tester line) before dispatching the tester:
 
+- On Antigravity only, accept `native:<tier>` with a matching [saved role record](../../references/model-routing.md#saved-role-records). Validate before dispatch and follow [Antigravity dispatch](../../references/model-routing.md#antigravity-dispatch).
 - Block has a Tester lane value (`session`, `claude:<name>`, `cli:<tool>/<model>`, `codex:<model>`) → dispatch on it per `## Model routing`.
 - A literal `codex:<model>` Tester request follows **Shared role routing**, **Host capabilities**, and **Saved role records** before dispatch.
 - Block missing, empty, or the Tester line absent → **stop; report "step 5's combined Roles ask was skipped"** — do not dispatch the tester, do not re-ask from this skill. Return to new-feature step 5 (the orchestrator asks and writes the picks, then re-invokes). A stop here is a visible gate failure, the same form as the Goal-status gate.
@@ -40,6 +41,11 @@ Standalone mode (no state file) → there is no step 6; ask the Tester lane your
 In dev-flow mode the orchestrator already asked the combined Roles ask at step 5 and wrote the picks to the state file's Roles block — read the Tester line and, on Codex, the saved **Codex tester model** per the [routing contract](../../references/model-routing.md#codex-tester-model); don't re-ask. A missing block or line is a skipped ask: stop and report it per `## Before starting` — never fill it in from here. For standalone selection, follow [Standalone mode](#standalone-mode).
 
 ## Dispatch the tester subagent
+
+Apply [layered preferences](../../references/model-routing.md#layered-preferences)
+before legacy defaults. On Antigravity App or CLI follow
+[Antigravity dispatch](../../references/model-routing.md#antigravity-dispatch).
+Require a fresh Tester with a bounded writable workspace.
 
 Spawn **one** fresh tester subagent on the Tester lane. Never run the gate inline — fresh eyes are the point; the author of the work biases its own test review.
 

@@ -160,3 +160,14 @@ for path in sorted(Path("docs/features/plans").glob("*.md")):
 PY
 )
 if [ -z "$mermaid_errs" ]; then ok "plan mermaid blocks keep changes: inside node labels"; else bad "bare changes: lines in plan mermaid blocks:$mermaid_errs"; fi
+
+if "$G" -Fq '### Antigravity App and CLI' README.md &&
+   "$G" -Fq 'Installed execution, resume and four reviewer groups' README.md &&
+   "$G" -Fq 'shared_reviewers' README.md &&
+   "$G" -Fq 'skills/config/SKILL.md' README.md &&
+   "$G" -Fq '.antigravity-plugin/plugin.json' AGENTS.md &&
+   "$G" -Fq 'plugin validate . --strict --json' docs/agents/DEVOPS.md; then
+  ok "Antigravity support matrix, package verification and configuration"
+else
+  bad "missing Antigravity or layered configuration documentation"
+fi

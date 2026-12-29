@@ -1,0 +1,8 @@
+{
+  "name": "dev-flow",
+  "version": "0.5.4",
+  "description": "Guide features and fixes through four phases: define, build, verify, and deliver. Resume local workflows and check documentation consistency before opening a pull request.",
+  "author": {
+    "name": "Vincy-Cheng"
+  }
+}

@@ -567,9 +567,12 @@ fi
 # The hard gate keeps all 11 transition rows and mirrored status writes intact.
 gate_table_errs=$(python3 -B - <<'PY'
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 import re
 
-workflow = Path("skills/new-feature/SKILL.md").read_text()
+workflow = read_skill(Path("skills/new-feature/SKILL.md"))
 match = re.search(r"^\| Step \| Requires incoming \| Sets \|\n\|[-|]+\|\n((?:^\|.*\|\n)+)", workflow, re.M)
 if not match:
     print("new-feature:missing-gate-table")
