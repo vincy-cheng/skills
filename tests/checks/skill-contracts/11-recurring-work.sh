@@ -5,7 +5,7 @@ if [ ! -s "$rules" ]; then
 else
   for requirement in \
     'at least two independent occurrences' \
-    'Exclude retries and simple commands' \
+    'simple command, retry or single occurrence' \
     'Never suggest during nested calls' \
     'Recommend using the existing skill' \
     'Never propose a duplicate' \
@@ -38,3 +38,7 @@ generator=skills/create-project-skill/SKILL.md
   awk '/repeated lookup/ {lookup=NR} /automation and judgment/ {mixed=NR}
        /multi-step workflow requiring judgment/ {exit !(lookup && mixed)}' "$rules" ||
   bad "recurring work must prefer specific alternatives before a generic skill"
+
+"$G" -Fq 'return only the requested result' "$rules" &&
+  "$G" -Fq 'Skill approval never authorizes a companion script' "$rules" ||
+  bad "silent exclusions and separate script consent must be explicit"
