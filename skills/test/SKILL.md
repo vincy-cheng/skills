@@ -11,6 +11,8 @@ Test evidence must demonstrate the agreed acceptance criteria, including example
 
 Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
+Only when work appears repeated, consult [recurring work](../../references/recurring-work.md) at delivery of the user's requested outcome. Only the user-facing skill may suggest once, subject to its output contract. Skip nested calls, subagents, internal steps, confirmation prompts and resume events.
+
 A pre-review test gate: is the suite green and are the tests honest? Step 6 is the only independent full-suite gate. Use the routing reference’s isolated-worker brief boundary. It does **not** review code — that's `dev-flow:review`. Runs against the branch's diff and the repo's test + lint commands.
 
 ## Gate (dev-flow, between step 5 and 7)

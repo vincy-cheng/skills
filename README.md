@@ -60,6 +60,8 @@ Use [create-project-skill](skills/create-project-skill/SKILL.md) on its own in C
 
 Generated skills work without dev-flow. Existing project conventions take precedence. Otherwise Codex and Antigravity share `.agents/skills/<name>/SKILL.md`, and Claude Code reads a relative directory symlink at `.claude/skills/<name>`. If links are unavailable, the source remains usable. Rerun to repair a missing link after confirmation.
 
+When you complete a complex workflow twice in one conversation, the skill delivering the result may [suggest one improvement](references/recurring-work.md). It can recommend a fix, test, script, documentation, a skill or a combination. Dismiss it to silence that workflow for the session. No activity log is added. Accepting a suggestion grants no write permission.
+
 ## How the workflow runs
 
 | Phase | Work |

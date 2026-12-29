@@ -6,7 +6,9 @@ else
   for requirement in \
     'at least two independent occurrences' \
     'Exclude retries and simple commands' \
-    'Reuse a matching skill' \
+    'Never suggest during nested calls' \
+    'Recommend using the existing skill' \
+    'Never propose a duplicate' \
     'root fix or regression test' \
     'fixed command sequence | Script' \
     'repeated lookup | Documentation' \
@@ -16,3 +18,10 @@ else
     "$G" -Fq "$requirement" "$rules" || bad "recurring work rules missing: $requirement"
   done
 fi
+
+for entry in skills/*/SKILL.md; do
+  "$G" -Fq 'Only when work appears repeated' "$entry" &&
+    "$G" -Fq '[recurring work](../../references/recurring-work.md)' "$entry" &&
+    "$G" -Fq 'Only the user-facing skill may suggest' "$entry" ||
+    bad "$entry: missing on-demand recurring work handoff"
+done

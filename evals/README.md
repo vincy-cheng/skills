@@ -30,6 +30,8 @@ Run [configuration edit probes](antigravity/README.md#configuration-edit-probes)
 compares a local startup diagnosis with and without a generated skill in Codex,
 Claude Code and Antigravity. Run it separately from the automated suites.
 
+[Recurring work](recurring-work/README.md) checks when standalone and orchestrated skills should suggest improvements and when they should stay silent.
+
 ## How to run
 
 Target the plugin by **path**, not name, and the suite via `--eval-dir` below

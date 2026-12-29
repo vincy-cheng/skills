@@ -9,6 +9,8 @@ description: Use to turn a recurring project workflow into a reusable, self-cont
 
 Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
+Only when work appears repeated, consult [recurring work](../../references/recurring-work.md) at delivery of the user's requested outcome. Only the user-facing skill may suggest once, subject to its output contract. Skip nested calls, subagents, internal steps, confirmation prompts and resume events.
+
 Turn a recurring workflow in the current project into one reusable Markdown skill. Use the workflow the user identifies or accepts from a suggestion. Reuse what the project already records, and ask only for information that cannot be established from the repository or the conversation.
 
 This skill is **standalone** and is never gated by dev-flow run state. Generated project skills use ordinary local files and commands. They must work without dev-flow or another plugin.

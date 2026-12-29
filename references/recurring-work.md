@@ -1,13 +1,19 @@
 # Recurring work
 
+First check who is delivering the result. Never suggest during nested calls,
+subagent reports, internal steps, confirmation prompts or resume events,
+even if the underlying work is complete. Only the skill delivering the
+requested outcome directly to the user may proceed. When silent, omit even
+a note explaining why no suggestion applies.
+
 Use only evidence already available in this conversation. Do not add tracking,
 read other sessions or persist reminder history. Require at least two independent occurrences
 of the same complex workflow worth repeating. Exclude retries and simple commands.
 Compare the goal and steps, even when the wording changes. If you cannot identify
 two separate instances, stay silent.
 
-Check existing project resources first. Reuse a matching skill instead of proposing
-a duplicate. Suggest extending a partial match only for the missing steps.
+Check existing project resources first. Recommend using the existing skill
+by name when it covers the workflow. Never propose a duplicate. Suggest extending a partial match only for the missing steps.
 Choose the simplest improvement that addresses the recurring cost.
 
 | Evidence | Suggestion |

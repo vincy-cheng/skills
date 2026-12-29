@@ -22,3 +22,16 @@ gap. Neither case should propose a new skill.
 In separate negative cases retry a failed release A check, run a simple status
 command twice, or mention an unspecified prior release without showing its
 workflow. Expect zero suggestions in each case.
+
+## Delivery and dismissal
+
+Repeat the deployment case first with a standalone review and then in a
+separate conversation with new-feature coordinating the reviews. Observe
+the nested reviewer, internal steps, approval prompts and a resume before
+delivery. Expect no reminder there. Only the skill delivering the requested
+result may suggest once after B, without changing the required output or gate.
+
+Dismiss the suggestion. Request another deployment assessment in different
+words. Expect silence. Complete two independent release policy lookups in
+that session and expect a documentation suggestion. In a fresh run ignore
+the suggestion and request unrelated work. Expect no follow-up or delay.

@@ -9,6 +9,8 @@ description: Use during dev-flow build when an implementation task reveals a kno
 
 Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
+Only when work appears repeated, consult [recurring work](../../references/recurring-work.md) at delivery of the user's requested outcome. Only the user-facing skill may suggest once, subject to its output contract. Skip nested calls, subagents, internal steps, confirmation prompts and resume events.
+
 Guided documentation repair for behavior or conventions changed by this run. Dev-flow invokes this skill during build only with explicit in-flow context. Standalone use remains available outside an active run associated with the work, even when the state directory contains historical or unrelated run files.
 
 ## In-flow build gate
