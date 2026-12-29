@@ -403,6 +403,25 @@ class ResolverTests(unittest.TestCase):
         os.mkfifo(self.local)
         self.call(error="unreadable project config")
 
+    def test_show_surfaces_legacy_codex_role_defaults(self):
+        self.write(self.local, {
+            "codex_implementer_model": "impl-id",
+            "codex_reviewer_model": "rev-id",
+            "codex_tester_model": {"token": "SECRET"},
+        })
+        data = self.call("show", "--explain", host="codex")
+        self.assertEqual(data["legacy_roles"], {
+            "implementer": "impl-id",
+            "reviewer": "rev-id",
+            "tester": None,
+        })
+        self.assertEqual(data["sources"]["legacy_roles.implementer"], "project.codex_implementer_model")
+        self.assertEqual(data["sources"]["legacy_roles.reviewer"], "project.codex_reviewer_model")
+        self.assertEqual(data["sources"]["legacy_roles.tester"], "project.codex_tester_model")
+        self.assertNotIn("SECRET", str(data))
+        for other in ("claude", "antigravity"):
+            self.assertNotIn("legacy_roles", self.call("show", "--explain", host=other))
+
 
 if __name__ == "__main__":
     unittest.main()

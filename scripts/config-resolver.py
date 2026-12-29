@@ -134,6 +134,16 @@ def preferences(defaults, project, host, explain=False):
                     routes = ["codex:" + model for model in routes]
                 if routes != groups[step]:
                     raise ConfigError(f"conflicting {scope} groups for {step}")
+    if host == "codex":
+        legacy_roles = {}
+        for role in ROLES:
+            key = f"codex_{role}_model"
+            if key in project:
+                value = project[key]
+                legacy_roles[role] = value if isinstance(value, str) else None
+                sources[f"legacy_roles.{role}"] = f"project.{key}"
+        if legacy_roles:
+            result["legacy_roles"] = legacy_roles
     return result
 
 
@@ -287,60 +297,78 @@ def validate_path(path):
         raise ConfigError("invalid preference field")
 
 
+def apply_set(defaults, project, target, setting):
+    validate_path(setting)
+    parent = target
+    for key in setting[:-1]:
+        parent = parent.setdefault(key, {})
+    try:
+        value = json.load(sys.stdin, object_pairs_hook=unique_object)
+    except (ValueError, RecursionError):
+        raise ConfigError("invalid setting JSON") from None
+    changed = []
+    if setting[-1] not in parent or parent[setting[-1]] != value:
+        changed = setting
+        parent[setting[-1]] = value
+    return changed, [], matrix(defaults, project)
+
+
+def apply_reset(defaults, project, target, reset, before):
+    validate_path(reset)
+    parent = get_parent(target, reset)
+    key = reset[-1]
+    if key not in parent:
+        return [], [], before
+    old = parent.pop(key)
+    try:
+        after = matrix(defaults, project)
+    except ConfigError:
+        parent[key] = old
+        raise
+    return [], [reset], after
+
+
+def apply_migrate(defaults, project, target, before):
+    after = before
+    removed = []
+    for path in list(preference_paths(target)):
+        parent = get_parent(target, path)
+        inherited = get_parent(defaults, path)
+        key = path[-1]
+        if key not in parent or key not in inherited:
+            continue
+        # Don't infer equivalence from a hidden or unused project choice.
+        source = "project." + ".".join(path)
+        active = any(source in row["sources"] for row in after.values())
+        if parent[key] != inherited[key] and (not active or path[-2] == "models"):
+            continue
+        old = parent.pop(key)
+        try:
+            proposed = matrix(defaults, project)
+        except ConfigError:
+            parent[key] = old
+            continue
+        if same_selection(before, proposed):
+            removed.append(path)
+            after = proposed
+        else:
+            parent[key] = old
+    return [], removed, after
+
+
 def preview(defaults, project, scope, reset, setting):
     if scope == "global" and not project.get("inherit_global", True):
         raise ConfigError("global inheritance disabled")
     if scope == "global" and not (reset or setting):
         raise ConfigError("migrate applies to project settings only")
     before = matrix(defaults, project)
-    after = before
     target = project if scope == "project" else defaults
-    removed = []
-    changed = []
-    if reset or setting:
-        validate_path(reset or setting)
     if setting:
-        parent = target
-        for key in setting[:-1]:
-            parent = parent.setdefault(key, {})
-        try:
-            value = json.load(sys.stdin, object_pairs_hook=unique_object)
-        except (ValueError, RecursionError):
-            raise ConfigError("invalid setting JSON") from None
-        if setting[-1] not in parent or parent[setting[-1]] != value:
-            changed = setting
-            parent[setting[-1]] = value
-        after = matrix(defaults, project)
-        paths = []
+        changed, removed, after = apply_set(defaults, project, target, setting)
+    elif reset:
+        changed, removed, after = apply_reset(defaults, project, target, reset, before)
     else:
-        paths = [reset] if reset else list(preference_paths(target))
-    for path in paths:
-        parent = get_parent(target, path)
-        key = path[-1]
-        if key not in parent:
-            continue
-        if not reset:
-            inherited = get_parent(defaults, path)
-            if key not in inherited:
-                continue
-            # Don't infer equivalence from a hidden or unused project choice.
-            source = "project." + ".".join(path)
-            active = any(source in row["sources"] for row in after.values())
-            if parent[key] != inherited[key] and (not active or path[-2] == "models"):
-                continue
-        old = parent.pop(key)
-        try:
-            proposed = matrix(defaults, project)
-        except ConfigError:
-            parent[key] = old
-            if reset:
-                raise
-            continue
-        if reset or same_selection(before, proposed):
-            removed.append(path)
-            after = proposed
-        else:
-            parent[key] = old
+        changed, removed, after = apply_migrate(defaults, project, target, before)
     if scope == "global" and (changed or removed):
         # Project overrides must not hide invalid defaults from other projects.
         matrix(defaults, {})
