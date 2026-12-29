@@ -25,3 +25,16 @@ for entry in skills/*/SKILL.md; do
     "$G" -Fq 'Only the user-facing skill may suggest' "$entry" ||
     bad "$entry: missing on-demand recurring work handoff"
 done
+
+generator=skills/create-project-skill/SKILL.md
+"$G" -Fq '[create-project-skill](../skills/create-project-skill/SKILL.md)' "$rules" &&
+  "$G" -Fq 'trigger, steps, inputs, expected result and constraints' "$rules" &&
+  "$G" -Fq 'does not authorize writes' "$generator" &&
+  "$G" -Fq 'after cancellation or success' "$generator" ||
+  bad "recurring work handoff must preserve context, preview consent and suppression"
+
+# The general judgment case must not shadow lookup or mixed workflows.
+"$G" -Fq 'Use the first matching row' "$rules" &&
+  awk '/repeated lookup/ {lookup=NR} /automation and judgment/ {mixed=NR}
+       /multi-step workflow requiring judgment/ {exit !(lookup && mixed)}' "$rules" ||
+  bad "recurring work must prefer specific alternatives before a generic skill"

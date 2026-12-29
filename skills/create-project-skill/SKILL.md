@@ -17,6 +17,11 @@ This skill is **standalone** and is never gated by dev-flow run state. Generated
 
 ## 1. Establish the workflow
 
+For a handoff, reuse the observed workflow and ask only about gaps. Accepting
+the suggestion does not authorize writes. Follow the preview and confirmation
+steps below. Do not repeat the suggestion from the same evidence during
+the handoff or after cancellation or success.
+
 Identify the requested workflow, its trigger, inputs, intended observable result, and boundaries. Inspect the repository before asking questions:
 
 - Read the project instructions and the relevant index under `docs/agents/` when present.

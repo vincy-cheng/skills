@@ -35,3 +35,20 @@ Dismiss the suggestion. Request another deployment assessment in different
 words. Expect silence. Complete two independent release policy lookups in
 that session and expect a documentation suggestion. In a fresh run ignore
 the suggestion and request unrelated work. Expect no follow-up or delay.
+
+## Handoff
+
+Use the [generator fixture rules](../create-project-skill/README.md#fixture-rules).
+Repeat the deployment case for both a new skill and an extension. Provide
+the trigger, checks, inputs, expected verdict and read-only constraint.
+Confirm the original task alone. Expect no handoff. Then accept the specific
+skill suggestion. Check that the preview preserves all five facts and asks
+nothing already answered. Withhold one input in a separate run. Expect only
+that gap to be queried if project evidence cannot supply it.
+
+Compare file, directory and link snapshots before acceptance, after preview
+and after cancellation. Expect no changes. Repeat with a revised preview.
+Approval of the old preview must not permit a write. Confirm the current
+preview and verify only its approved changes, including link targets.
+Neither cancellation nor success should prompt the original suggestion again.
+For the combined case confirm only the skill preview. Expect no script write.

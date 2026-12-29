@@ -14,17 +14,31 @@ two separate instances, stay silent.
 
 Check existing project resources first. Recommend using the existing skill
 by name when it covers the workflow. Never propose a duplicate. Suggest extending a partial match only for the missing steps.
-Choose the simplest improvement that addresses the recurring cost.
+Use the first matching row. Finding the same fact across multiple documents
+is still a lookup. If fixed commands precede a judgment call, script the
+commands and reserve the skill for interpreting their output.
 
 | Evidence | Suggestion |
 | --- | --- |
 | recurring defect | A root fix or regression test |
 | fixed command sequence | Script |
 | repeated lookup | Documentation or AGENTS.md |
-| multi-step workflow requiring judgment | Project skill |
 | separable automation and judgment | Script plus project skill |
+| multi-step workflow requiring judgment | Project skill |
 
 Give at most one optional suggestion. Identify both instances and explain what
 the improvement would save. Do not act on it or interrupt the task.
 If dismissed, suppress suggestions about the same workflow for the rest of this session.
 Other workflows remain eligible. If ignored, continue without following up.
+
+## Accepted suggestions
+
+Confirmation of the original task is not acceptance of a suggestion.
+On explicit acceptance of a new skill or extension, pass the observed
+trigger, steps, inputs, expected result and constraints to
+[create-project-skill](../skills/create-project-skill/SKILL.md).
+Ask only for missing details. Acceptance permits a preview only.
+Require separate confirmation of the current preview before writing.
+For other changes follow their normal workflow and permissions, including
+any script paired with a skill. Never suggest again from the same evidence
+during or after the handoff.
