@@ -34,7 +34,7 @@ For local development, see [local Codex installation and updates](docs/agents/DE
 
 ### Antigravity App and CLI
 
-The native package shares the same skills. Generated project skills remain independent of plugin installation. [#145](https://github.com/vincy-cheng/skills/issues/145) tracks end-to-end verification.
+The native package shares the same skills. Generated project skills remain independent of plugin installation.
 
 | Check | App 2.43.1 | CLI 1.6.4 |
 |---|---|---|
