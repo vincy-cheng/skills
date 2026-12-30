@@ -40,6 +40,19 @@ For a new `AGENTS.md`, use this guidance in a short paragraph.
 
 During an explicit docs update, compare the existing `AGENTS.md` with this guidance before the map scoping shortcut. If an instruction is missing, show the smallest addition and ask before applying it. Preserve local requirements. Equivalent guidance, a conflict with local rules, or a decline leaves that part alone. Check for adoption even when every map is current.
 
+### Recurring-work improvement guidance (opt-in)
+
+Use the canonical standalone block in [Project guidance snippet](../../references/recurring-work.md#project-guidance-snippet) so fresh ordinary coding sessions outside `dev-flow` can follow the recurring-work decision rules without reading plugin files.
+
+- **Opt-in only:** Never add this block during a default generate or update run. Apply it only when the user explicitly requests adoption or `dev-flow:bootstrap` delegates an approved opt-in.
+- **Check before scoping:** Inspect `AGENTS.md` before update mode's map scoping shortcut so adoption still runs when every map under `docs/agents/` is current.
+- **Scoped `AGENTS.md`-only delegation:** When invoked solely for this opt-in (for example, from `dev-flow:bootstrap` when `docs/agents/` is already current or was declined), skip Phase 1–3 tree generation and updates even when `docs/agents/` is absent. If `docs/agents/INDEX.md` does not exist, omit any `docs/agents/INDEX.md` pointer so `Pointer ordering — never point at nothing` still holds.
+- **Already covered:** If `AGENTS.md` already contains equivalent recurring-work suggestion guidance, report it as already covered and leave all files unchanged.
+- **Conflicts:** If local rules in `AGENTS.md` conflict with the snippet (such as rules forbidding proactive suggestions or restricting edits), surface the conflict explicitly and never overwrite or silently merge over local rules.
+- **Minimal preview and preservation:** When missing and conflict-free, show a minimal preview containing only the proposed addition and ask for explicit confirmation before writing. Preserve all existing hand-written instructions verbatim.
+- **Decline:** If the user declines, leave `AGENTS.md` and all other files unchanged.
+- **Missing `AGENTS.md`:** If the user opts in when `AGENTS.md` does not exist, preview creating `AGENTS.md` (with the opted-in snippet) and the `CLAUDE.md` symlink under the entry-point rules above.
+
 ## The tree and its budgets
 
 Two tiers: **core maps** (always written) and **concern maps** (written only when the inventory finds that concern — the tree is **dynamic, shaped by the project**).

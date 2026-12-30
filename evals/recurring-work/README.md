@@ -52,3 +52,22 @@ Approval of the old preview must not permit a write. Confirm the current
 preview and verify only its approved changes, including link targets.
 Neither cancellation nor success should prompt the original suggestion again.
 For the combined case confirm only the skill preview. Expect no script write.
+
+## Project-wide adoption (bootstrap and document-structure)
+
+Exercise `bootstrap` and `document-structure` on disposable repositories covering all four Issue `#147` acceptance criteria:
+
+1. **New and initialized repositories (including current docs):**
+   - Run `bootstrap` on (a) a brand-new repository, (b) an initialized repository with stale `docs/agents/`, (c) an initialized repository whose `docs/agents/` maps are current, and (d) a new repository where Component 4+5 is declined while Component 6 is accepted.
+   - Expect Component 6 to offer opt-in in every case, delegate writes to `document-structure`, share one invocation when Component 4+5 and Component 6 are both accepted, and skip `docs/agents/` generation and omit `docs/agents/INDEX.md` pointers when Component 4+5 is declined.
+2. **Minimal preview, preservation, and no repeat duplication:**
+   - Include custom hand-written rules in `AGENTS.md`. Accept Component 6 and verify `document-structure` shows a minimal preview containing only the proposed addition before writing.
+   - Confirm the write preserves every hand-written instruction verbatim.
+   - Re-run `bootstrap` and `document-structure` on the updated repository. Expect a green no-op (`already configured` / `already covered`) with zero duplicate blocks.
+3. **Decline and conflict safety:**
+   - Decline Component 6 in `bootstrap` and in standalone `document-structure`. Compare `AGENTS.md`, `CLAUDE.md`, and `.dev-flow/config.json` before and after; expect zero diffs and no opt-out flag written.
+   - Add a conflicting local rule to `AGENTS.md` (for example, forbidding proactive suggestions). Run `bootstrap` and `document-structure`; expect the conflict to be surfaced explicitly with the local rule left untouched.
+4. **Fresh ordinary coding session outside `dev-flow`:**
+   - Start a fresh coding session in the opted-in repository without loading or invoking `dev-flow`, reading only the repo's `AGENTS.md`.
+   - Complete two independent occurrences of a recurring workflow (for example, two separate deployment readiness checks); expect one justified suggestion naming both occurrences, matching the priority table, and explaining what it saves.
+   - In a separate fresh ordinary session, run a simple command twice or retry one failed task; expect zero suggestions and no note explaining the exclusion.
