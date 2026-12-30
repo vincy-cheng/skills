@@ -39,13 +39,57 @@ generator=skills/create-project-skill/SKILL.md
 
 # The general judgment case must not shadow lookup, mixed, or fixed-command workflows.
 "$G" -Fq 'Use the first matching row' "$rules" &&
-  awk '/repeated lookup/ {lookup=NR}
-       /automation and judgment/ {mixed=NR}
-       /fixed command sequence only/ {fixed=NR}
-       /multi-step workflow requiring judgment/ {generic=NR}
+  awk '/^## Choose one improvement/ {in_sec=1; next}
+       /^## / {in_sec=0}
+       in_sec && /repeated lookup/ {lookup=NR}
+       in_sec && /automation and judgment/ {mixed=NR}
+       in_sec && /fixed command sequence only/ {fixed=NR}
+       in_sec && /multi-step workflow requiring judgment/ {generic=NR}
        END {exit !(lookup && mixed && fixed && generic && lookup < generic && mixed < fixed && fixed < generic)}' "$rules" ||
   bad "recurring work must prefer specific alternatives before a generic skill"
 
 "$G" -Fq 'return only the requested result' "$rules" &&
   "$G" -Fq 'Skill approval never authorizes a companion script' "$rules" ||
   bad "silent exclusions and separate script consent must be explicit"
+
+# Standalone project guidance snippet for AGENTS.md outside dev-flow.
+snippet_body=$(awk '
+  /^## Project guidance snippet/ {in_sec=1; in_fence=0; next}
+  in_sec && /^```/ {in_fence=!in_fence}
+  in_sec && !in_fence && /^## / {in_sec=0}
+  in_sec {print}
+' "$rules")
+if [ -z "$snippet_body" ]; then
+  bad "recurring work rules missing: ## Project guidance snippet"
+else
+  for req in \
+    'at least two independent occurrences' \
+    'single commands, retries, partial matches' \
+    'keep exclusions silent' \
+    'no activity tracking or cross-session persistence' \
+    'existing project resources first' \
+    'recommend an existing skill by name' \
+    'never propose a duplicate' \
+    'missing steps' \
+    'root fix or regression test' \
+    'documentation or `AGENTS.md`' \
+    'script plus project skill' \
+    'fixed command sequence only' \
+    'multi-step workflow requiring judgment' \
+    'name both occurrences' \
+    'what the improvement saves' \
+    'preview' \
+    'separate confirmation before writing' \
+    'never authorizes a companion script' \
+    'same workflow goal for the rest of the session' \
+    'do not follow up'; do
+    printf '%s\n' "$snippet_body" | "$G" -Fq "$req" || bad "project guidance snippet missing: $req"
+  done
+  printf '%s\n' "$snippet_body" | awk '
+    /repeated lookup/ {lookup=NR}
+    /automation and judgment/ {mixed=NR}
+    /fixed command sequence only/ {fixed=NR}
+    /multi-step workflow requiring judgment/ {generic=NR}
+    END {exit !(lookup && mixed && fixed && generic && lookup < generic && mixed < fixed && fixed < generic)}' ||
+    bad "project guidance snippet must preserve specific-before-generic priority order"
+fi
