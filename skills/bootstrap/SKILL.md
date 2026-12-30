@@ -11,13 +11,13 @@ Before writing responses or human-readable files, load [`references/output-style
 
 Only when work appears repeated, consult [recurring work](../../references/recurring-work.md) at delivery of the user's requested outcome. Only the user-facing skill may suggest once, subject to its output contract. Skip nested calls, subagents, internal steps, confirmation prompts and resume events.
 
-Prepare the **current** repo for dev-flow use in one invocation. Five components, run in order, each independently idempotent: report **already ready / partial / missing** per component, act only on confirmation. **Never silently overwrite** — every mutation is presented before being applied.
+Prepare the **current** repo for dev-flow use in one invocation. Six components, run in order, each independently idempotent: report **already ready / partial / missing** per component, act only on confirmation. **Never silently overwrite** — every mutation is presented before being applied.
 
 Bootstrap is **standalone** — not a dev-flow step, never gated by the state file. Re-invocation is a green no-op ("already initialized") per component; the skill doubles as a health check. **Bootstrap never commits** — every change is left uncommitted in the working tree and reported in the closing checklist; the user reviews and commits.
 
 ## 0. Precheck — git repo
 
-`git rev-parse --is-inside-work-tree` — fails → report "not a git repo" and **stop** (components 2–5 all need git; running on would cascade failures). Do not run the other components.
+`git rev-parse --is-inside-work-tree` — fails → report "not a git repo" and **stop** (components 2–6 all need git; running on would cascade failures). Do not run the other components.
 
 ## Components
 
@@ -64,7 +64,20 @@ git check-ignore -q .dev-flow/ || echo "NOT_IGNORED"
 
 `docs/agents/INDEX.md` exists and `AGENTS.md` is correctly paired with a `CLAUDE.md` symlink → report "already set up"; touch nothing.
 
-Either or both missing → make **one ask**: offer to run the `dev-flow:document-structure` skill. One invocation brings up the whole agent-facing surface — the progressive-disclosure tree under `docs/agents/` **and** the entry-point pair (its AGENTS.md entry-point rule: `AGENTS.md` as a real file — a short index pointer and development guidance when newly created — with `CLAUDE.md` as a symlink to it). A decline is a normal outcome: skip both, report it, move on. Bootstrap itself never writes AGENTS.md, CLAUDE.md, or anything under `docs/agents/` — the engine owns the whole surface.
+Either or both missing → make **one ask**: offer to run the `dev-flow:document-structure` skill. One invocation brings up the whole agent-facing surface — the progressive-disclosure tree under `docs/agents/` **and** the entry-point pair (its AGENTS.md entry-point rule: `AGENTS.md` as a real file — a short index pointer and development guidance when newly created — with `CLAUDE.md` as a symlink to it). Collect Component 6's opt-in decision before invoking `dev-flow:document-structure` so both share a single invocation when both are accepted. A decline is a normal outcome: skip both, report it, move on. Bootstrap itself never writes AGENTS.md, CLAUDE.md, or anything under `docs/agents/` — the engine owns the whole surface.
+
+### 6. Project-wide improvement suggestions (opt-in) — delegated
+
+Inspect `AGENTS.md` for both new and already-initialized repositories, including repositories where Component 4+5 reports `docs/agents/` and `AGENTS.md` as already set up and current:
+
+- **Already covered:** `AGENTS.md` already has equivalent recurring-work improvement-suggestion guidance → report `✓ improvement suggestions: already configured in AGENTS.md` and touch nothing (green no-op on repeat runs).
+- **Conflict detected:** existing local rules in `AGENTS.md` conflict with proactive recurring-work suggestions → report `⚠` and surface the conflict clearly; never overwrite or silently merge over local rules.
+- **Missing:** ask once whether to adopt project-wide recurring-work improvement suggestions in `AGENTS.md` (reusing [Project guidance snippet](../../references/recurring-work.md#project-guidance-snippet)). Collect this answer before invoking `dev-flow:document-structure` for Component 4+5:
+  - **Accepted (with Component 4+5 accepted):** pass the opt-in into that single `document-structure` invocation.
+  - **Accepted (Component 4+5 already set up or declined):** invoke `dev-flow:document-structure` in scoped `AGENTS.md`-only mode so it previews and writes only the opted-in guidance without rebuilding `docs/agents/`.
+  - **Declined:** report `− improvement suggestions: skipped (declined)` and make no file changes. Declines stay stateless — never write an opt-out flag to `.dev-flow/config.json`.
+
+Bootstrap never writes `AGENTS.md` directly — `dev-flow:document-structure` owns the minimal preview, confirmation, preservation, and write.
 
 ## Output format
 
@@ -76,6 +89,7 @@ A closing checklist, one line per component:
 ❓ dev branch: develop missing — create off main?   (asked / offered)
 + config: .dev-flow/config.json written
 − docs/agents/ + AGENTS.md: skipped (declined)
+− improvement suggestions: skipped (declined)
 ```
 
 Glyphs: ✓ already/just-done · ⚠ warned · ❓ asked · + created · − declined · ✗ failed (with reason). A re-run where nothing was asked or changed is the green no-op: all ✓.

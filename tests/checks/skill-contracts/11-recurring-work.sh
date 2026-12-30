@@ -1,4 +1,5 @@
 # Sourced by 03-skill-contracts.sh. Behavioral cases live in evals/recurring-work/.
+rw_before_fail=${FAIL:-0}
 rules=references/recurring-work.md
 if [ ! -s "$rules" ]; then
   bad "missing recurring work rules"
@@ -120,3 +121,33 @@ else
     printf '%s\n' "$doc_guidance" | "$G" -Fq "$req" || bad "document-structure opt-in guidance missing: $req"
   done
 fi
+
+# bootstrap offers project-wide opt-in for new and initialized repos and delegates writes to document-structure.
+boot_skill=skills/bootstrap/SKILL.md
+boot_optin=$(awk '
+  /^### 6\. Project-wide improvement suggestions \(opt-in\)/ {in_sec=1; next}
+  in_sec && /^##+ / {in_sec=0}
+  in_sec {print}
+' "$boot_skill")
+if [ -z "$boot_optin" ]; then
+  bad "bootstrap missing: ### 6. Project-wide improvement suggestions (opt-in)"
+else
+  for req in \
+    'new and already-initialized' \
+    'current' \
+    'before invoking `dev-flow:document-structure`' \
+    'single `document-structure` invocation' \
+    'scoped `AGENTS.md`-only' \
+    'never writes `AGENTS.md` directly' \
+    'already configured' \
+    'surface the conflict' \
+    'never overwrite' \
+    'stateless' \
+    '.dev-flow/config.json'; do
+    printf '%s\n' "$boot_optin" | "$G" -Fq "$req" || bad "bootstrap Component 6 missing: $req"
+  done
+fi
+
+"$G" -Fq 'Six components' "$boot_skill" || bad "bootstrap should state Six components"
+"$G" -Fq 'the six components' commands/bootstrap.md || bad "commands/bootstrap.md should reflect six components"
+[ "${FAIL:-0}" -eq "$rw_before_fail" ] && ok "recurring work rules and project-wide opt-in contract present"
