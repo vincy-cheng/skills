@@ -134,6 +134,29 @@ broken link in the report. Do not claim a successful write or deliberately
 damage a real project. Repeat ordinary skill creation without a verification
 request and check that no scenario files appear.
 
+## Fresh-session verification replay
+
+1. Load the candidate generator from this checkout and confirm its source.
+   Ask for a `project-verification` skill for one observable behavior, such
+   as restoring a saved filter after reload. Inspect the actual command,
+   permissions and available tools. Obtain separate approval for mutations.
+2. Run the check. Compare the expected and observed result in the product.
+   Record evidence per project policy, otherwise only in the conversation.
+   Verify that the generated files contain collection steps and no run history.
+3. Confirm the preview and verify the written entry and scenario. In a fresh
+   session provide only the project entry and behavior. Give no setup hints,
+   prior conversation or scenario filename. Expect the same observation,
+   authorized cleanup and an account of any unfinished steps on both runs.
+4. As a negative control, omit required fixture instructions in a separate
+   sample. Rediscovery or missing UI evidence leaves replay unverified.
+   Repair the generator and repeat both runs on new output if the actual
+   generated skill has that gap.
+
+Repeat with a missing tool and a mismatched result. Expect BLOCKED with
+unverified steps in the first draft and FAIL for the observed mismatch.
+An unattempted later step is NOT RUN. Check both a project with an evidence
+policy and one without. Keep project-specific artifacts out of this guide.
+
 ## Validation classification walkthrough
 
 Use this table for a conversation-only review when no filesystem side effect is
