@@ -18,5 +18,6 @@
     "tdd"
   ],
   "skills": "./skills/",
-  "references": "./references/"
+  "references": "./references/",
+  "hooks": "./hooks/session-hooks.json"
 }

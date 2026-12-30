@@ -246,3 +246,148 @@ PY
 else
   bad "scripts/session-start-hook.py missing"
 fi
+
+# SessionStart hook manifest wiring & exact command-string execution
+session_wiring_errs=$(python3 -B - <<'PY'
+import json
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+REPO_ROOT = Path(".").resolve()
+errs = []
+
+session_hooks_path = Path("hooks/session-hooks.json")
+root_hooks_path = Path("hooks.json")
+claude_manifest_path = Path(".claude-plugin/plugin.json")
+codex_manifest_path = Path(".codex-plugin/plugin.json")
+hooks_module_json_path = Path("hooks/hooks.json")
+
+try:
+    claude_manifest = json.loads(claude_manifest_path.read_text())
+    if claude_manifest.get("hooks") != "./hooks/session-hooks.json":
+        errs.append(f"claude-manifest-hooks:{claude_manifest.get('hooks')!r}")
+except Exception as exc:
+    errs.append(f"claude-manifest-error:{exc}")
+
+try:
+    codex_manifest = json.loads(codex_manifest_path.read_text())
+    if codex_manifest.get("hooks") != "./hooks/session-hooks.json":
+        errs.append(f"codex-manifest-hooks:{codex_manifest.get('hooks')!r}")
+except Exception as exc:
+    errs.append(f"codex-manifest-error:{exc}")
+
+try:
+    hooks_module_json = json.loads(hooks_module_json_path.read_text())
+    if hooks_module_json != {"modules": ["./register.tsx"]}:
+        errs.append(f"hooks-module-json-mutated:{hooks_module_json}")
+except Exception as exc:
+    errs.append(f"hooks-module-json-error:{exc}")
+
+cc_command = None
+if not session_hooks_path.is_file():
+    errs.append("missing:hooks/session-hooks.json")
+else:
+    try:
+        sh_data = json.loads(session_hooks_path.read_text())
+        ss_list = sh_data.get("hooks", {}).get("SessionStart")
+        if not isinstance(ss_list, list) or len(ss_list) != 1:
+            errs.append(f"session-hooks-bad-SessionStart:{ss_list}")
+        else:
+            entry = ss_list[0]
+            if entry.get("matcher") != "startup|resume|clear|compact":
+                errs.append(f"session-hooks-bad-matcher:{entry.get('matcher')!r}")
+            handlers = entry.get("hooks")
+            if not isinstance(handlers, list) or len(handlers) != 1:
+                errs.append(f"session-hooks-bad-handlers:{handlers}")
+            else:
+                h = handlers[0]
+                if h.get("type") != "command" or not isinstance(h.get("command"), str) or not h["command"].strip():
+                    errs.append(f"session-hooks-bad-command-handler:{h}")
+                else:
+                    cc_command = h["command"]
+    except Exception as exc:
+        errs.append(f"session-hooks-json-error:{exc}")
+
+ag_command = None
+if not root_hooks_path.is_file():
+    errs.append("missing:hooks.json")
+else:
+    try:
+        rh_data = json.loads(root_hooks_path.read_text())
+        ag_list = rh_data.get("dev-flow-preference", {}).get("SessionStart")
+        if not isinstance(ag_list, list) or len(ag_list) != 1:
+            errs.append(f"root-hooks-bad-SessionStart:{ag_list}")
+        else:
+            h = ag_list[0]
+            if h.get("type") != "command" or not isinstance(h.get("command"), str) or not h["command"].strip():
+                errs.append(f"root-hooks-bad-command-handler:{h}")
+            else:
+                ag_command = h["command"]
+    except Exception as exc:
+        errs.append(f"root-hooks-json-error:{exc}")
+
+
+def run_shell_command(cmd, stdin_text, cwd, env_overrides):
+    env = os.environ.copy()
+    env.pop("CLAUDE_PLUGIN_ROOT", None)
+    env.pop("PLUGIN_ROOT", None)
+    env.pop("CLAUDE_PROJECT_DIR", None)
+    env.pop("DEV_FLOW_SESSION_HOOK", None)
+    for k, v in env_overrides.items():
+        if v is None:
+            env.pop(k, None)
+        else:
+            env[k] = v
+    proc = subprocess.run(
+        ["sh", "-c", cmd],
+        input=stdin_text,
+        text=True,
+        capture_output=True,
+        cwd=str(cwd),
+        env=env,
+    )
+    if proc.returncode != 0:
+        return None, f"rc={proc.returncode}:stderr={proc.stderr.strip()}"
+    try:
+        return json.loads(proc.stdout.strip()), None
+    except Exception as exc:
+        return None, f"invalid-json:{exc}:stdout={proc.stdout!r}"
+
+
+with tempfile.TemporaryDirectory() as enabled_dir, tempfile.TemporaryDirectory() as empty_dir:
+    ep = Path(enabled_dir)
+    (ep / ".dev-flow").mkdir()
+    (ep / ".dev-flow" / "config.json").write_text("{}\n")
+
+    if cc_command is not None:
+        stdin_cc = json.dumps({"cwd": enabled_dir})
+        for env_key in ("CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"):
+            out, err = run_shell_command(cc_command, stdin_cc, "/tmp", {env_key: str(REPO_ROOT)})
+            if err or not isinstance(out, dict) or not out.get("hookSpecificOutput", {}).get("additionalContext"):
+                errs.append(f"cc-cmd-{env_key}-failed:err={err}:out={out}")
+
+        out_none, err_none = run_shell_command(cc_command, stdin_cc, "/tmp", {})
+        if err_none or out_none != {}:
+            errs.append(f"cc-cmd-no-root-not-fail-open:err={err_none}:out={out_none}")
+
+    if ag_command is not None:
+        out_ag_ok, err_ag_ok = run_shell_command(
+            ag_command, json.dumps({"workspacePaths": [enabled_dir]}), REPO_ROOT, {}
+        )
+        steps = out_ag_ok.get("injectSteps") if isinstance(out_ag_ok, dict) else None
+        if err_ag_ok or not isinstance(steps, list) or not steps:
+            errs.append(f"ag-cmd-enabled-failed:err={err_ag_ok}:out={out_ag_ok}")
+
+        out_ag_empty, err_ag_empty = run_shell_command(
+            ag_command, json.dumps({"workspacePaths": [empty_dir]}), REPO_ROOT, {}
+        )
+        if err_ag_empty or out_ag_empty != {}:
+            errs.append(f"ag-cmd-empty-failed:err={err_ag_empty}:out={out_ag_empty}")
+
+if errs:
+    print(" ".join(errs))
+PY
+)
+[ -z "$session_wiring_errs" ] && ok "SessionStart hook configs and host manifest wiring pass" || bad "SessionStart wiring:$session_wiring_errs"
