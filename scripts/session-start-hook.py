@@ -7,6 +7,7 @@ import argparse
 import json
 import os
 import re
+import stat
 import sys
 from pathlib import Path
 from typing import Any
@@ -16,9 +17,25 @@ HOST_ANTIGRAVITY = "antigravity"
 OPT_OUT_ENV = "DEV_FLOW_SESSION_HOOK"
 OPT_OUT_VALUE = "0"
 MAX_DISPLAYED_RUNS = 5
+MAX_STATE_FILE_BYTES = 16384
 STATE_FILE_SUFFIX = ".state.md"
 INDEX_STATE_FILE = ".state.md"
-DONE_STATUS = "done"
+ACTIVE_STATUSES = frozenset(
+    {
+        "fresh",
+        "brainstorm",
+        "spec",
+        "planning",
+        "issue",
+        "execute",
+        "test",
+        "review",
+        "doc-fix",
+        "pr-review",
+        "merged",
+    }
+)
+SAFE_FEAT_RE = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
 
 SKILL_ROUTING_LINE = (
     "This repo uses dev-flow. Before acting ad hoc, use the matching dev-flow skill "
@@ -93,11 +110,16 @@ def _parse_state_file(state_path: Path) -> tuple[str, str, str] | None:
     if name == INDEX_STATE_FILE or not name.endswith(STATE_FILE_SUFFIX):
         return None
     feat = name[: -len(STATE_FILE_SUFFIX)]
-    if not feat:
+    if SAFE_FEAT_RE.fullmatch(feat) is None:
         return None
 
     try:
-        text = state_path.read_text(encoding="utf-8")
+        st = os.lstat(state_path)
+        if not stat.S_ISREG(st.st_mode):
+            return None
+        with state_path.open("rb") as fh:
+            raw = fh.read(MAX_STATE_FILE_BYTES)
+        text = raw.decode("utf-8", errors="strict")
     except (OSError, UnicodeDecodeError):
         return None
 
@@ -112,15 +134,19 @@ def _parse_state_file(state_path: Path) -> tuple[str, str, str] | None:
         if updated_match is not None:
             updated = updated_match.group(1).strip()
 
-    if not status or status.lower() == DONE_STATUS:
+    status_norm = status.lower()
+    if status_norm not in ACTIVE_STATUSES:
         return None
-    return (feat, status, updated)
+    return (feat, status_norm, updated)
 
 
 def _collect_active_runs(workspace: Path) -> list[tuple[str, str, str]]:
     states_dir = workspace / "docs" / "features" / ".feature-states"
     try:
-        if not states_dir.is_dir():
+        if states_dir.is_symlink():
+            return []
+        st = os.lstat(states_dir)
+        if not stat.S_ISDIR(st.st_mode):
             return []
         entries = list(states_dir.glob(f"*{STATE_FILE_SUFFIX}"))
     except OSError:
