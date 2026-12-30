@@ -38,7 +38,7 @@ The native package shares the same skills. Generated project skills remain indep
 
 | Check | App 2.43.1 | CLI 1.6.4 |
 |---|---|---|
-| Clean package validation | No App result | Strict validation passed, zero hooks |
+| Clean package validation | No App result | Strict validation passed on pre-hook package; re-verify with `hooks.json` |
 | Global install, update and skill discovery | Unverified | Unverified |
 | Native child in an isolated pre-install probe | Unverified | Fresh child observed, invalid model rejected |
 | Enforced read-only review | Unverified | Unverified, review blocked |
@@ -48,7 +48,7 @@ From a reviewed checkout, set `AGY` to the absolute CLI executable. Export only 
 
 ```sh
 candidate=$(mktemp -d) &&
-git archive HEAD .antigravity-plugin/plugin.json skills references scripts LICENSE | tar -x -C "$candidate" &&
+git archive HEAD .antigravity-plugin/plugin.json hooks.json skills references scripts LICENSE | tar -x -C "$candidate" &&
 (cd "$candidate" && "$AGY" plugin validate . --strict --json)
 ```
 

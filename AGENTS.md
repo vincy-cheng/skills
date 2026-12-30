@@ -12,14 +12,16 @@ Implement and verify the requested behavior, keep the code maintainable, and upd
 ## Layout convention
 
 The repo root follows the plugin format:
-- `.claude-plugin/plugin.json` — Claude Code metadata (name, description, version, author, keywords).
+- `.claude-plugin/plugin.json` — Claude Code metadata (name, description, version, author, keywords) plus `"hooks": "./hooks/session-hooks.json"`.
 - `.antigravity-plugin/plugin.json` — native Antigravity manifest for the clean shared package. Keep name and version aligned across all three hosts. See [client verification](evals/antigravity/README.md).
 - `skills/config/SKILL.md` — standalone settings management. The trusted `scripts/config-resolver.py` computes layered routes and previews without writing. Bootstrap preserves inherited choices.
-- `.codex-plugin/plugin.json` — portable plugin identity and metadata for Codex, with an explicit `"skills": "./skills/"` pointer.
+- `.codex-plugin/plugin.json` — portable plugin identity and metadata for Codex, with explicit `"skills": "./skills/"` and `"hooks": "./hooks/session-hooks.json"` pointers.
 - `commands/<name>.md` — slash commands, each with YAML frontmatter (`description`) and a Markdown body. `$ARGUMENTS` interpolates user input.
 - `skills/<name>/SKILL.md` — skills, each with YAML frontmatter (`name`, `description`) and a Markdown body that tells the agent how to run the skill.
 - `scripts/custom-cli-adapter.py` — custom external CLI launch and recovery. Use [model routing](references/model-routing.md) for role and lane selection. When a configured custom CLI route is selected, read [custom CLI adapters](references/custom-cli-adapters.md#custom-cli-dispatch) before any identity or permission check.
-- `hooks/` — the session-help hooks module (`register.tsx` + pure parser `state.ts` + `*.test.ts`): status line, band `[ Flow ]` pane opener, pane (run card + Resume section + close button), step toast — the pane opens from that button (no slash command), all reading `docs/features/.feature-states/` live. `claude plugin validate` / `plugin test` are its authoritative gates; `tests/checks/07-hooks.sh` carries thin structural guards.
+- `scripts/session-start-hook.py` — conditional `SessionStart` preference hook (activates only when `.dev-flow/config.json` or `docs/features/.feature-states/` exists; opt-out via `DEV_FLOW_SESSION_HOOK=0`). Wired for Claude Code and Codex via `hooks/session-hooks.json` (referenced from `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`, keeping `hooks/hooks.json` auto-loaded) and for Antigravity via root `hooks.json`.
+- `hooks/` — the session-help hooks module (`hooks/hooks.json`, `register.tsx` + pure parser `state.ts` + `*.test.ts`) plus `hooks/session-hooks.json`: status line, band `[ Flow ]` pane opener, pane (run card + Resume section + close button), step toast — the pane opens from that button (no slash command), all reading `docs/features/.feature-states/` live. `claude plugin validate` / `plugin test` are its authoritative gates; `tests/checks/07-hooks.sh` carries structural guards and `SessionStart` hook subprocess tests.
+- `hooks.json` — root Antigravity `SessionStart` hook config (`dev-flow-preference`), included in the clean Antigravity export.
 - `evals/` — behavioral evals per skill, run manually.
 
 The repository-level `.agents/plugins/marketplace.json` catalogs local Codex plugins; its path points at the repo root (`"./"`) — the repo root is the plugin root.

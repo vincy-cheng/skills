@@ -1,0 +1,11 @@
+{
+  "dev-flow-preference": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 -I -B ./scripts/session-start-hook.py --host antigravity",
+        "timeout": 10
+      }
+    ]
+  }
+}
