@@ -9,6 +9,8 @@ description: Use when the user asks to create / brainstorm an idea, scaffold an 
 
 Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
+Only when work appears repeated, consult [recurring work](../../references/recurring-work.md) at delivery of the user's requested outcome. Only the user-facing skill may suggest once, subject to its output contract. Skip nested calls, subagents, internal steps, confirmation prompts and resume events.
+
 ## Overview
 
 Scaffold a structured idea folder for a brainstormed product or concept. Every idea lives under `ideas/[<project>/]<slug>/` and contains a fixed set of five self-contained markdown documents — six if the user opts into cost research (`cost.md`, asked up front) — no ad-hoc file names, no root-level folders.

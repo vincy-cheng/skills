@@ -9,6 +9,8 @@ description: Standardize the prose language of a dev-flow spec or plan for human
 
 Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
+Only when work appears repeated, consult [recurring work](../../references/recurring-work.md) at delivery of the user's requested outcome. Only the user-facing skill may suggest once, subject to its output contract. Skip nested calls, subagents, internal steps, confirmation prompts and resume events.
+
 A guided cleanup pass that rewrites a design doc's prose into controlled,
 human-friendly technical English. Language only — the doc's structure,
 content, and technical meaning never change. Non-English docs (for example

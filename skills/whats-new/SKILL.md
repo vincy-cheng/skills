@@ -9,6 +9,8 @@ description: "Use to summarize what's new in a repo — recent shipped work AND 
 
 Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
+Only when work appears repeated, consult [recurring work](../../references/recurring-work.md) at delivery of the user's requested outcome. Only the user-facing skill may suggest once, subject to its output contract. Skip nested calls, subagents, internal steps, confirmation prompts and resume events.
+
 Answer "what's new in this repo?" as a compact summary. Two sources, one output:
 
 1. **History** — what *happened*: git log + merged PRs + closed issues in a window.

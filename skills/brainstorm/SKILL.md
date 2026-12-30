@@ -9,6 +9,8 @@ description: Use when designing or exploring a feature or fix before building it
 
 Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
+Only when work appears repeated, consult [recurring work](../../references/recurring-work.md) at delivery of the user's requested outcome. Only the user-facing skill may suggest once, subject to its output contract. Skip nested calls, subagents, internal steps, confirmation prompts and resume events.
+
 Turn an idea into a validated design and a written spec — through collaborative dialogue, never implementation.
 
 **Core principle:** No implementation action until your human partner approves the design.
