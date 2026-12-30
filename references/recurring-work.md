@@ -11,11 +11,12 @@ prompts or resume events. The user-facing skill makes its own check at final
 delivery, including when reporting a nested result. Respect its output contract.
 
 For a simple command, retry or single occurrence, return only the requested result.
-Keep the decision private. Never append a note explaining the exclusion.
+Repeating one command never makes it a sequence. Even after many runs of
+`git status`, report the status alone. Keep the decision private. Never append a note explaining the exclusion.
 
-Require at least two independent occurrences of this complex workflow before
-considering any improvement, even reuse or extension of an existing skill.
-On the first occurrence, give the result alone even if a matching skill is known.
+Require at least two independent occurrences of the workflow. A partial match is not a second occurrence.
+If the user mentions an incomplete skill on the first task, cover the missing
+steps in the requested result. Stop there. Do not suggest changing the skill.
 
 If dismissed, suppress suggestions about the same workflow for the rest of this session.
 Compare dismissals by goal, not topic. For example, declining a readiness
@@ -24,9 +25,10 @@ still calls for a documentation suggestion. If ignored, do not follow up.
 
 ## Choose one improvement
 
-Check existing project resources first. Recommend using the existing skill
-by name when it covers the workflow. Never propose a duplicate. Suggest extending
-a partial match only for the missing steps.
+Only after identifying two separate tasks, check existing project resources.
+Recommend using the existing skill by name for a complete match.
+Never propose a duplicate. For a partial match, suggest extending the skill
+with just the missing steps.
 Use the first matching row. A multi-source lookup is complex even when its
 answer is short. An existing sequence of separate commands is not a script.
 When fixed commands feed a judgment, propose both parts together: a script
@@ -56,7 +58,8 @@ during or after the handoff.
 
 ## Final delivery check
 
-Count independent deliverables, never turns or attempts. If this turn retries,
+Exclude single commands regardless of frequency. Count independent
+deliverables, never turns or attempts. If this turn retries,
 repairs or rechecks the same task, stop after reporting its result. A failed
 check followed by a pass still counts as one task. Otherwise, when a second
 independent task qualifies and has not been dismissed, the response needs

@@ -6,10 +6,12 @@ else
   for requirement in \
     'at least two independent occurrences' \
     'simple command, retry or single occurrence' \
+    'Repeating one command never makes it a sequence' \
     'completed in earlier turns' \
     'including when reporting a nested result' \
     'Never suggest during nested calls' \
     'Recommend using the existing skill' \
+    'A partial match is not a second occurrence' \
     'Never propose a duplicate' \
     'root fix or regression test' \
     'fixed command sequence only | Script' \
