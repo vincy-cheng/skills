@@ -78,3 +78,171 @@ if $G -rqi "superpowers" hooks/ 2>/dev/null; then
 else
   ok "no superpowers paths in hooks/"
 fi
+
+# session-start-hook.py subprocess behavior
+HOOK_SCRIPT="scripts/session-start-hook.py"
+if [ -f "$HOOK_SCRIPT" ]; then
+  session_hook_errs=$(python3 -B - <<'PY'
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+SCRIPT = Path("scripts/session-start-hook.py").resolve()
+REPO_ROOT = Path(".").resolve()
+EXPECTED_LINE1 = (
+    "This repo uses dev-flow. Before acting ad hoc, use the matching dev-flow skill "
+    "so outputs keep the standard layout: PR -> dev-flow:open-pr, commit -> dev-flow:commit, "
+    "issue -> dev-flow:create-github-issue, review -> dev-flow:review, test -> dev-flow:test, "
+    "feature/fix -> dev-flow:new-feature, brainstorm -> dev-flow:brainstorm, "
+    "plan -> dev-flow:plan, agent docs -> dev-flow:document-structure. Skip for read-only Q&A."
+)
+
+errs = []
+
+
+def run_hook(host, stdin_text="", cwd=None, env_overrides=None):
+    env = os.environ.copy()
+    env.pop("CLAUDE_PROJECT_DIR", None)
+    env.pop("DEV_FLOW_SESSION_HOOK", None)
+    if env_overrides:
+        for k, v in env_overrides.items():
+            if v is None:
+                env.pop(k, None)
+            else:
+                env[k] = v
+    proc = subprocess.run(
+        [sys.executable, "-B", str(SCRIPT), "--host", host],
+        input=stdin_text,
+        text=True,
+        capture_output=True,
+        cwd=str(cwd or REPO_ROOT),
+        env=env,
+    )
+    if proc.returncode != 0:
+        errs.append(f"nonzero-exit:{host}:rc={proc.returncode}:stderr={proc.stderr.strip()}")
+        return None
+    try:
+        return json.loads(proc.stdout.strip())
+    except Exception as exc:
+        errs.append(f"invalid-json:{host}:{exc}:stdout={proc.stdout!r}")
+        return None
+
+
+with tempfile.TemporaryDirectory() as empty_dir:
+    for host in ("claude-codex", "antigravity"):
+        out = run_hook(host, json.dumps({"cwd": empty_dir}), cwd=empty_dir)
+        if out != {}:
+            errs.append(f"empty-dir-not-empty:{host}:{out}")
+
+# Antigravity must not fall back to os.getcwd() even when cwd is repo root
+for label, payload in [
+    ("missing-both", {}),
+    ("empty-cwd-nonlist-ws", {"cwd": "   ", "workspacePaths": "not-a-list"}),
+    ("empty-ws-list", {"workspacePaths": []}),
+    ("blank-ws-item", {"cwd": "", "workspacePaths": ["  "]}),
+]:
+    out = run_hook("antigravity", json.dumps(payload), cwd=REPO_ROOT)
+    if out != {}:
+        errs.append(f"antigravity-no-fallback:{label}:{out}")
+
+with tempfile.TemporaryDirectory() as enabled_dir:
+    ep = Path(enabled_dir)
+    (ep / ".dev-flow").mkdir()
+    (ep / ".dev-flow" / "config.json").write_text("{}\n")
+
+    # claude-codex with CLAUDE_PROJECT_DIR="" falls through to stdin cwd
+    out_cc = run_hook(
+        "claude-codex",
+        json.dumps({"cwd": enabled_dir}),
+        cwd="/tmp",
+        env_overrides={"CLAUDE_PROJECT_DIR": ""},
+    )
+    if not isinstance(out_cc, dict) or "hookSpecificOutput" not in out_cc:
+        errs.append(f"claude-codex-fallthrough-failed:{out_cc}")
+    else:
+        if "systemMessage" in out_cc:
+            errs.append(f"claude-codex-unexpected-systemMessage:{out_cc}")
+        hso = out_cc.get("hookSpecificOutput", {})
+        if hso.get("hookEventName") != "SessionStart":
+            errs.append(f"claude-codex-bad-eventName:{hso}")
+        ctx = hso.get("additionalContext", "")
+        if ctx != EXPECTED_LINE1:
+            errs.append(f"claude-codex-bad-context:{ctx!r}")
+        if "Active dev-flow runs:" in ctx:
+            errs.append(f"claude-codex-unexpected-runs-line:{ctx!r}")
+
+    # antigravity with config.json only via workspacePaths
+    out_ag = run_hook(
+        "antigravity",
+        json.dumps({"workspacePaths": [enabled_dir]}),
+        cwd="/tmp",
+    )
+    steps = out_ag.get("injectSteps") if isinstance(out_ag, dict) else None
+    msg_ag = (
+        steps[0].get("systemMessage", {}).get("systemMessage")
+        if isinstance(steps, list) and len(steps) == 1 and isinstance(steps[0], dict)
+        else None
+    )
+    if msg_ag != EXPECTED_LINE1:
+        errs.append(f"antigravity-bad-shape-or-msg:{out_ag}")
+
+    # DEV_FLOW_SESSION_HOOK=0 opts out even in enabled dir
+    out_opt = run_hook(
+        "claude-codex",
+        json.dumps({"cwd": enabled_dir}),
+        cwd=enabled_dir,
+        env_overrides={"DEV_FLOW_SESSION_HOOK": "0"},
+    )
+    if out_opt != {}:
+        errs.append(f"opt-out-failed:{out_opt}")
+
+    # Malformed stdin JSON in enabled repo (via CLAUDE_PROJECT_DIR) does not crash
+    out_bad_stdin = run_hook(
+        "claude-codex",
+        "{not valid json",
+        cwd=enabled_dir,
+        env_overrides={"CLAUDE_PROJECT_DIR": enabled_dir},
+    )
+    if not isinstance(out_bad_stdin, dict) or "hookSpecificOutput" not in out_bad_stdin:
+        errs.append(f"malformed-stdin-failed:{out_bad_stdin}")
+
+with tempfile.TemporaryDirectory() as states_dir:
+    sp = Path(states_dir) / "docs" / "features" / ".feature-states"
+    sp.mkdir(parents=True)
+    (sp / ".state.md").write_text("- **Goal status:** execute\n- **Updated:** 2026-12-30 99:99+08:00\n")
+    (sp / "malformed.state.md").write_bytes(b"\xff\xfe\x00broken")
+    (sp / "no-status.state.md").write_text("# missing status\n- **Updated:** 2026-12-30 10:00+08:00\n")
+    (sp / "finished-feat.state.md").write_text("- **Goal status:** done\n- **Updated:** 2026-12-30 23:00+08:00\n")
+
+    runs = [
+        ("run-a", "execute", "2026-12-30 01:00+08:00"),
+        ("run-b", "review", "2026-12-30 05:00+08:00"),
+        ("run-c", "test", "2026-12-30 03:00+08:00"),
+        ("run-d", "planning", "2026-12-30 06:00+08:00"),
+        ("run-e", "pr-review", "2026-12-30 04:00+08:00"),
+        ("run-f", "brainstorm", "2026-12-30 02:00+08:00"),
+    ]
+    for feat, st, upd in runs:
+        (sp / f"{feat}.state.md").write_text(f"- **Goal status:** {st}\n- **Updated:** {upd}\n")
+
+    out_runs = run_hook("claude-codex", json.dumps({"cwd": states_dir}), cwd=states_dir)
+    ctx_runs = out_runs.get("hookSpecificOutput", {}).get("additionalContext", "") if isinstance(out_runs, dict) else ""
+    lines = ctx_runs.split("\n")
+    expected_line2 = (
+        "Active dev-flow runs: run-d (planning), run-b (review), run-e (pr-review), "
+        "run-c (test), run-f (brainstorm) (+1 more)"
+    )
+    if len(lines) != 2 or lines[0] != EXPECTED_LINE1 or lines[1] != expected_line2:
+        errs.append(f"active-runs-mismatch:got={lines!r}:expected_line2={expected_line2!r}")
+
+if errs:
+    print(" ".join(errs))
+PY
+)
+  [ -z "$session_hook_errs" ] && ok "session-start-hook.py subprocess tests pass" || bad "session-start-hook.py:$session_hook_errs"
+else
+  bad "scripts/session-start-hook.py missing"
+fi
