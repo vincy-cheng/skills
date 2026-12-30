@@ -27,3 +27,34 @@ Follow project rules for acceptance evidence. Without a rule, report it only
 in the conversation. Redact sensitive data. Generator validation history stays
 in the conversation regardless of project policy. Document how to collect
 evidence without embedding run history.
+
+## Split the template by responsibility
+
+Keep one project verification `SKILL.md` with the trigger, shared setup,
+permissions and a behavior index. Use relative links to
+`references/<scenario>.md`. Start with the selected scenario only. Tell a
+fresh session to select by behavior and load only the matching scenario.
+Ask for clarification if the behavior is ambiguous.
+
+Each scenario must work from the entry point without the original conversation.
+Include inputs, prerequisites, fixture setup, commands, user actions, expected
+observations, evidence collection, failure diagnosis and project references.
+Include the outcome rules above and concrete cleanup instructions. Remove
+only data created in this run and authorized for removal. Report leftovers.
+Mark unknown steps as unverified and name the missing conditions.
+
+## Apply the generator's write checks to the whole change
+
+1. Reuse a matching entry. For a new behavior, add just its scenario and
+   index link. Edit shared setup only in the entry. Preserve unrelated files
+   and handwritten content. Skip unchanged files.
+2. Use a safe single-component scenario slug. Check physical parents inside
+   the skill directory, including the references directory. Reject escaping
+   or dangling links and collisions. Resolve each index link from the entry.
+3. Preview all affected files and links together, including exact patches.
+   After confirmation, recheck every path, link, existing file's original
+   bytes and new destination's absence before the first write. If anything
+   changed, stop without writing and preview again. Cancellation changes nothing.
+4. Write new scenarios before linking them. Verify contents and index links.
+   On partial failure, report completed and unfinished changes, broken links
+   and any cleanup still needed. Never overwrite a conflict during recovery.

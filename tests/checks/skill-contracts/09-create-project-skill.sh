@@ -53,7 +53,7 @@ else:
         print("generator:missing-trigger-description")
     for marker, label in (
         (r"references/output-style\.md", "output-style-reference"),
-        (r"only when .*?verification.*?\]\(references/verification\.md\)", "verification-on-demand"),
+        (r"only when [^\n]*verification[^\n]*\]\(references/verification\.md\)", "verification-on-demand"),
         (r"\bstandalone\b", "standalone"),
         (r"not part of the dev-flow step sequence", "ungated"),
         (r"user (?:identifies|specifies|names)|accept(?:s|ed)? (?:a )?suggest", "workflow-intake"),
@@ -129,6 +129,15 @@ else:
     ):
         if not re.search(rf"^- {status} — (?:{reason})", guide, re.M | re.I):
             print(f"verification:missing-outcome:{status}")
+    for marker, label in (
+        (r"SKILL\.md.*?relative.*?references/<scenario>\.md", "scenario-index"),
+        (r"preview.*?all affected files.*?recheck.*?before the first write", "batch-preflight"),
+        (r"changed.*?stop without writing", "stale-scenario"),
+        (r"cleanup.*?only data created in this run and authorized for removal", "cleanup-scope"),
+        (r"partial failure.*?completed.*?unfinished.*?broken links", "partial-write"),
+    ):
+        if not re.search(marker, guide, re.I | re.S):
+            print(f"verification:missing-{label}")
 
 if not template_path.is_file():
     print("template:missing")
