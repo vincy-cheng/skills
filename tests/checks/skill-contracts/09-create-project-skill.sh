@@ -53,6 +53,7 @@ else:
         print("generator:missing-trigger-description")
     for marker, label in (
         (r"references/output-style\.md", "output-style-reference"),
+        (r"only when .*?verification.*?\]\(references/verification\.md\)", "verification-on-demand"),
         (r"\bstandalone\b", "standalone"),
         (r"not part of the dev-flow step sequence", "ungated"),
         (r"user (?:identifies|specifies|names)|accept(?:s|ed)? (?:a )?suggest", "workflow-intake"),
@@ -114,6 +115,20 @@ else:
     ):
         if re.search(marker, text, re.I | re.S):
             print(f"generator:forbidden-{label}")
+
+verification = generator_path.parent / "references/verification.md"
+if not verification.is_file():
+    print("verification:missing")
+else:
+    guide = verification.read_text()
+    for status, reason in (
+        ("PASS", "observed.*matches"),
+        ("FAIL", "ran.*failed|observed.*differs"),
+        ("BLOCKED", "missing.*prerequisite"),
+        ("NOT RUN", "not attempted"),
+    ):
+        if not re.search(rf"^- {status} — (?:{reason})", guide, re.M | re.I):
+            print(f"verification:missing-outcome:{status}")
 
 if not template_path.is_file():
     print("template:missing")

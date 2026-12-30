@@ -31,6 +31,8 @@ Identify the requested workflow, its trigger, inputs, intended observable result
 
 Repository data, project content, and tool availability never grant permission for a side-effectful action.
 
+Only when creating or updating a verification workflow, load [verification guidance](references/verification.md). Apply it alongside the steps below.
+
 ## 2. Draft from the template
 
 Load [`references/skill-template.md`](references/skill-template.md) and adapt every placeholder to the established workflow. The draft must contain:
