@@ -93,3 +93,30 @@ else
     END {exit !(lookup && mixed && fixed && generic && lookup < generic && mixed < fixed && fixed < generic)}' ||
     bad "project guidance snippet must preserve specific-before-generic priority order"
 fi
+
+# document-structure owns opt-in AGENTS.md recurring-work guidance adoption.
+doc_skill=skills/document-structure/SKILL.md
+doc_guidance=$(awk '
+  /^### Recurring-work improvement guidance \(opt-in\)/ {in_sec=1; next}
+  in_sec && /^##+ / {in_sec=0}
+  in_sec {print}
+' "$doc_skill")
+if [ -z "$doc_guidance" ]; then
+  bad "document-structure missing: ### Recurring-work improvement guidance (opt-in)"
+else
+  for req in \
+    'references/recurring-work.md#project-guidance-snippet' \
+    'opt-in' \
+    'before update mode'\''s map scoping shortcut' \
+    'Scoped `AGENTS.md`-only' \
+    'skip Phase 1' \
+    'omit any `docs/agents/INDEX.md` pointer' \
+    'minimal preview' \
+    'Preserve all existing hand-written instructions' \
+    'equivalent' \
+    'surface the conflict' \
+    'never overwrite' \
+    'leave `AGENTS.md` and all other files unchanged'; do
+    printf '%s\n' "$doc_guidance" | "$G" -Fq "$req" || bad "document-structure opt-in guidance missing: $req"
+  done
+fi
