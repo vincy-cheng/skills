@@ -37,11 +37,13 @@ generator=skills/create-project-skill/SKILL.md
   "$G" -Fq 'after cancellation or success' "$generator" ||
   bad "recurring work handoff must preserve context, preview consent and suppression"
 
-# The general judgment case must not shadow lookup or mixed workflows.
+# The general judgment case must not shadow lookup, mixed, or fixed-command workflows.
 "$G" -Fq 'Use the first matching row' "$rules" &&
-  awk '/repeated lookup/ {lookup=NR} /automation and judgment/ {mixed=NR}
-       /fixed command sequence only/ {if (!mixed) exit 1}
-       /multi-step workflow requiring judgment/ {exit !(lookup && mixed)}' "$rules" ||
+  awk '/repeated lookup/ {lookup=NR}
+       /automation and judgment/ {mixed=NR}
+       /fixed command sequence only/ {fixed=NR}
+       /multi-step workflow requiring judgment/ {generic=NR}
+       END {exit !(lookup && mixed && fixed && generic && lookup < generic && mixed < fixed && fixed < generic)}' "$rules" ||
   bad "recurring work must prefer specific alternatives before a generic skill"
 
 "$G" -Fq 'return only the requested result' "$rules" &&
