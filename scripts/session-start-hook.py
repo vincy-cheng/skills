@@ -141,13 +141,16 @@ def _parse_state_file(state_path: Path) -> tuple[str, str, str] | None:
 
 
 def _collect_active_runs(workspace: Path) -> list[tuple[str, str, str]]:
-    states_dir = workspace / "docs" / "features" / ".feature-states"
+    docs_dir = workspace / "docs"
+    features_dir = docs_dir / "features"
+    states_dir = features_dir / ".feature-states"
     try:
-        if states_dir.is_symlink():
-            return []
-        st = os.lstat(states_dir)
-        if not stat.S_ISDIR(st.st_mode):
-            return []
+        for ancestor in (docs_dir, features_dir, states_dir):
+            if ancestor.is_symlink():
+                return []
+            st = os.lstat(ancestor)
+            if not stat.S_ISDIR(st.st_mode):
+                return []
         entries = list(states_dir.glob(f"*{STATE_FILE_SUFFIX}"))
     except OSError:
         return []

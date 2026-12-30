@@ -279,6 +279,38 @@ with tempfile.TemporaryDirectory() as symdir_ws:
     if ctx_symdir != EXPECTED_LINE1:
         errs.append(f"symlinked-states-dir-not-ignored:{ctx_symdir!r}")
 
+with tempfile.TemporaryDirectory() as sym_parent_ws:
+    outside_features = Path(sym_parent_ws) / "outside_features"
+    (outside_features / ".feature-states").mkdir(parents=True)
+    (outside_features / ".feature-states" / "leak.state.md").write_text(
+        "- **Goal status:** execute\n- **Updated:** 2026-12-30 12:00+08:00\n"
+    )
+    docs_dir = Path(sym_parent_ws) / "docs"
+    docs_dir.mkdir()
+    (docs_dir / "features").symlink_to(outside_features)
+    (Path(sym_parent_ws) / ".dev-flow").mkdir()
+    (Path(sym_parent_ws) / ".dev-flow" / "config.json").write_text("{}\n")
+
+    out_sym_features = run_hook("claude-codex", json.dumps({"cwd": sym_parent_ws}), cwd=sym_parent_ws)
+    ctx_sym_features = out_sym_features.get("hookSpecificOutput", {}).get("additionalContext", "") if isinstance(out_sym_features, dict) else ""
+    if ctx_sym_features != EXPECTED_LINE1:
+        errs.append(f"symlinked-features-parent-not-ignored:{ctx_sym_features!r}")
+
+with tempfile.TemporaryDirectory() as sym_docs_ws:
+    outside_docs = Path(sym_docs_ws) / "outside_docs"
+    (outside_docs / "features" / ".feature-states").mkdir(parents=True)
+    (outside_docs / "features" / ".feature-states" / "leak.state.md").write_text(
+        "- **Goal status:** execute\n- **Updated:** 2026-12-30 12:00+08:00\n"
+    )
+    (Path(sym_docs_ws) / "docs").symlink_to(outside_docs)
+    (Path(sym_docs_ws) / ".dev-flow").mkdir()
+    (Path(sym_docs_ws) / ".dev-flow" / "config.json").write_text("{}\n")
+
+    out_sym_docs = run_hook("claude-codex", json.dumps({"cwd": sym_docs_ws}), cwd=sym_docs_ws)
+    ctx_sym_docs = out_sym_docs.get("hookSpecificOutput", {}).get("additionalContext", "") if isinstance(out_sym_docs, dict) else ""
+    if ctx_sym_docs != EXPECTED_LINE1:
+        errs.append(f"symlinked-docs-parent-not-ignored:{ctx_sym_docs!r}")
+
 if errs:
     print(" ".join(errs))
 PY
@@ -403,6 +435,8 @@ with tempfile.TemporaryDirectory() as enabled_dir, tempfile.TemporaryDirectory()
     (ep / ".dev-flow" / "config.json").write_text("{}\n")
 
     if cc_command is not None:
+        if " -I " not in cc_command:
+            errs.append(f"cc-cmd-missing-isolated-flag:{cc_command!r}")
         stdin_cc = json.dumps({"cwd": enabled_dir})
         for env_key in ("CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"):
             out, err = run_shell_command(cc_command, stdin_cc, "/tmp", {env_key: str(REPO_ROOT)})
@@ -413,7 +447,21 @@ with tempfile.TemporaryDirectory() as enabled_dir, tempfile.TemporaryDirectory()
         if err_none or out_none != {}:
             errs.append(f"cc-cmd-no-root-not-fail-open:err={err_none}:out={out_none}")
 
+        with tempfile.TemporaryDirectory() as decoy_dir:
+            (Path(decoy_dir) / "runpy.py").write_text('raise RuntimeError("hijacked")\n')
+            (Path(decoy_dir) / "json.py").write_text('raise RuntimeError("hijacked")\n')
+            out_decoy, err_decoy = run_shell_command(
+                cc_command,
+                json.dumps({"cwd": decoy_dir}),
+                decoy_dir,
+                {"CLAUDE_PLUGIN_ROOT": str(REPO_ROOT)},
+            )
+            if err_decoy or out_decoy != {}:
+                errs.append(f"cc-cmd-import-hijacked:err={err_decoy}:out={out_decoy}")
+
     if ag_command is not None:
+        if " -I " not in ag_command:
+            errs.append(f"ag-cmd-missing-isolated-flag:{ag_command!r}")
         out_ag_ok, err_ag_ok = run_shell_command(
             ag_command, json.dumps({"workspacePaths": [enabled_dir]}), REPO_ROOT, {}
         )
