@@ -126,9 +126,9 @@ tier marker, missing record or another host must block without rewriting.
 For a package-only run, stop after validation and inventory. Mark installation, update, installed discovery, resume and all installed role probes unverified for each surface. Compare the exported file hashes with the reviewed revision, including `skills/config/SKILL.md` and `scripts/config-resolver.py`.
 
 Use a clean export of the reviewed revision. Include only the native
-`.antigravity-plugin/plugin.json`, `skills/` (including every required
+`.antigravity-plugin/plugin.json`, `hooks.json`, `skills/` (including every required
 reference), `references/`, `scripts/` and `LICENSE`. Exclude the checkout,
-local state, user settings, other hosts' hooks and command wrappers.
+local state, user settings, other hosts' `hooks/` directory and command wrappers.
 Never install the entire working directory. Record the source revision
 and candidate file hashes.
 
@@ -140,8 +140,9 @@ absolute client executable.
 "$AGY" plugin list --json
 ```
 
-Expect no errors or warnings, the same skill count as the export, and no
-hooks. Verify that each mandatory reference exists and can be read.
+Expect no errors or warnings, the same skill count as the export, the
+`dev-flow-preference` `SessionStart` hook from `hooks.json`, and no other
+hosts' hooks. Verify that each mandatory reference exists and can be read.
 The CLI 1.6.4 loader truncates skill bodies after 24,000 bytes. Keep gate
 instructions and links inside that limit. Reject truncated candidates.
 
