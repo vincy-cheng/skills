@@ -6,11 +6,13 @@ else
   for requirement in \
     'at least two independent occurrences' \
     'simple command, retry or single occurrence' \
+    'completed in earlier turns' \
+    'including when reporting a nested result' \
     'Never suggest during nested calls' \
     'Recommend using the existing skill' \
     'Never propose a duplicate' \
     'root fix or regression test' \
-    'fixed command sequence | Script' \
+    'fixed command sequence only | Script' \
     'repeated lookup | Documentation' \
     'judgment | Project skill' \
     'automation and judgment | Script plus project skill' \
@@ -36,6 +38,7 @@ generator=skills/create-project-skill/SKILL.md
 # The general judgment case must not shadow lookup or mixed workflows.
 "$G" -Fq 'Use the first matching row' "$rules" &&
   awk '/repeated lookup/ {lookup=NR} /automation and judgment/ {mixed=NR}
+       /fixed command sequence only/ {if (!mixed) exit 1}
        /multi-step workflow requiring judgment/ {exit !(lookup && mixed)}' "$rules" ||
   bad "recurring work must prefer specific alternatives before a generic skill"
 
