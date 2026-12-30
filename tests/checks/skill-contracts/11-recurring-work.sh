@@ -1,5 +1,5 @@
 # Sourced by 03-skill-contracts.sh. Behavioral cases live in evals/recurring-work/.
-rw_before_fail=${FAIL:-0}
+rw_before_fail=${fail:-0}
 rules=references/recurring-work.md
 if [ ! -s "$rules" ]; then
   bad "missing recurring work rules"
@@ -150,4 +150,4 @@ fi
 
 "$G" -Fq 'Six components' "$boot_skill" || bad "bootstrap should state Six components"
 "$G" -Fq 'the six components' commands/bootstrap.md || bad "commands/bootstrap.md should reflect six components"
-[ "${FAIL:-0}" -eq "$rw_before_fail" ] && ok "recurring work rules and project-wide opt-in contract present"
+[ "${fail:-0}" -eq "$rw_before_fail" ] && ok "recurring work rules and project-wide opt-in contract present"
