@@ -43,19 +43,27 @@ A **seam** is the public boundary you test at: the interface where you observe b
 
 **Expected values come from an independent source of truth**: a known-good literal, a worked example, the spec. Never recompute the expected value the way the code does — a test that passes by construction can never disagree with the code.
 
+## Check selection, permission, and reruns
+
+Select the smallest check that actually runs the target test, in this order: the command already confirmed for the current behavior; an applicable confirmed plan acceptance check; the project verification skill; then the project's tests, scripts, or documentation. Confirm the chosen check targets the test, preserve other plan-required checks, and ask only when the selection remains unresolved.
+
+Before running it, check authorization for the direct command and every indirect command or script it invokes. Authorized, read-only validation checks may run during skill generation. Do not write generated skill files before explicit confirmation; when generating a verification skill, keep validation read-only. Authorized tests may rerun automatically, including isolated test data operations inside the authorized scope. Ask before data changes outside the authorized scope. When a script, configuration, test selection, or dependency changes, revalidate the mapping and permissions. If the command cannot be run safely, stop and report the blocker rather than rerunning it.
+
 ## The loop
 
 **RED — write the failing test.** One behavior, clear name that reads like a specification ("user can checkout with valid cart"), real code — mocks only when unavoidable. Before mocking a dependency, understand its real behavior — a mock of something you haven't read can make the test lie.
 
 **Verify RED.** Run the test. Mandatory, never skip:
-- It must **fail** (not error) — for the right reason: the feature is missing, not a typo.
+- The target test must **fail** on its expected behavioral assertion for the right reason: the feature is missing, not a typo.
 - Errors instead (import typo, missing local test fixture)? Fix the error, re-run until it fails correctly.
-- An unavailable environment or environment fixture is an environment failure and never counts as RED. When working from a plan, report it against the plan's acceptance preflight blocker record instead of editing the plan. In subagent mode, the implementer returns it through its task report; the coordinator records it. In inline or standalone mode, record it directly.
-- Passes immediately? You're testing existing behavior or the test is wrong. Fix the test before implementing.
+- An unavailable environment or environment fixture, data, or permission is BLOCKED, not RED. An environment failure never counts as RED. When working from a plan, report it against the plan's acceptance preflight blocker record instead of editing the plan. In subagent mode, the implementer returns it through its task report; the coordinator records it. In inline or standalone mode, record it directly.
+- Passes immediately or unexpectedly? Investigate before changing the implementation. You're testing existing behavior or the test is wrong.
+- Skipped, unmatched, or not executed tests cannot establish RED or GREEN, even when the command exits zero. Require evidence that the target test ran and its assertion produced the expected result.
+- If expected behavior or test identity changes, establish a fresh RED with the replacement test before further implementation.
 
 **GREEN — minimal code.** The simplest code that passes the test. Don't add behavior the test doesn't require (YAGNI). Keep it clean as you write: small single-purpose functions, descriptive names, no magic numbers, manage errors where failure is expected.
 
-**Verify GREEN.** Run the test. It passes, no other test broke, output pristine (no errors, warnings). Fails? Fix the code, not the test.
+**Verify GREEN.** After every implementation attempt, including an edit to a single file, automatically rerun the same test. After every repair, including a failed repair, automatically rerun the same test. When the test and mapping are unchanged, reuse the command without discovery or asking again. If the test still fails, fix the cause and repair the implementation. Repeat automatically until the test passes or an existing stop condition blocks progress. Mark GREEN only when the target test actually ran and passed with no errors or warnings, and the selected check succeeded. Fix the code, not the test.
 
 **Next test.** One test → one implementation → repeat. Each test is a tracer bullet responding to what the last cycle taught you.
 
