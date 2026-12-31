@@ -142,9 +142,10 @@ request and check that no scenario files appear.
    permissions and available tools. Obtain separate approval for mutations.
 2. Run the check. Compare the expected and observed result in the product.
    Record evidence per project policy, otherwise only in the conversation.
-   Verify that the generated files contain collection steps and no run history.
-3. Confirm the preview and verify the written entry and scenario. In a fresh
-   session provide only the project entry and behavior. Give no setup hints,
+   Verify that the draft includes evidence collection steps and no run history.
+3. Confirm the preview. Check that the written entry and scenario match the
+   approved draft. In a fresh session provide only the project entry and
+   behavior. Give no setup hints,
    prior conversation or scenario filename. Expect the same observation,
    authorized cleanup and an account of any unfinished steps on both runs.
 4. As a negative control, omit required fixture instructions in a separate
