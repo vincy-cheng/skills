@@ -158,7 +158,9 @@ def valid_route(route, role, host):
     if lane == "cli":
         tool, _, model = value.partition("/")
         return bool(tool and model and tool == tool.strip() and model == model.strip())
-    return lane == "codex" or (lane == "claude" and host == "claude")
+    return (lane == "codex"
+            or (lane == "claude" and host == "claude")
+            or (lane == "antigravity" and host == "antigravity"))
 
 
 def expand(settings, request, role, source):

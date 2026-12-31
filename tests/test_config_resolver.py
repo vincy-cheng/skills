@@ -139,6 +139,40 @@ class ResolverTests(unittest.TestCase):
         self.assertEqual(self.resolve(host="claude")["routes"], ["claude:named"])
         self.assertEqual(self.resolve(host="antigravity")["routes"], ["session"])
 
+    def test_antigravity_exact_model_pinning(self):
+        pin = "antigravity:Gemini Neon (High)"
+        self.write(self.global_file, {
+            "hosts": {
+                "antigravity": {
+                    "models": {"complex": pin},
+                    "roles": {"implementer": pin, "tester": "alias:complex", "reviewer": pin},
+                    "reviewers": {"focused_review": ["codex:gpt-6.3-astra", pin]},
+                }
+            }
+        })
+        self.assertEqual(self.resolve("implementer", "execute", host="antigravity")["routes"], [pin])
+        self.assertEqual(self.resolve("tester", "test", host="antigravity")["routes"], [pin])
+        self.assertEqual(self.resolve("reviewer", "reviewer", host="antigravity")["routes"], [pin])
+        self.assertEqual(
+            self.resolve("reviewer", "focused_review", host="antigravity")["routes"],
+            ["codex:gpt-6.3-astra", pin],
+        )
+        preview = self.call(
+            "preview", "--scope", "global", "--set",
+            "hosts", "antigravity", "reviewers", "main_review",
+            value=f'["codex:gpt-6.3-astra", "{pin}"]',
+        )
+        self.assertEqual(
+            preview["changes"]["antigravity.main_review"]["after"]["routes"],
+            ["codex:gpt-6.3-astra", pin],
+        )
+        for bad in ("antigravity:", "antigravity:  ", "antigravity: foo ", "native:unknown"):
+            self.write(self.local, {"hosts": {"antigravity": {"roles": {"reviewer": bad}}}})
+            self.resolve(host="antigravity", error="invalid")
+        for other_host in ("codex", "claude"):
+            self.write(self.local, {"hosts": {other_host: {"roles": {"reviewer": pin}}}})
+            self.resolve(host=other_host, error="invalid")
+
     def test_bad_routes_block(self):
         for routes in (["alias:missing"], ["alias:a", "codex:same"],
                        ["codex:"], ["  "], ["inline"], ["cli:adapter/"], ["native:unknown"]):
