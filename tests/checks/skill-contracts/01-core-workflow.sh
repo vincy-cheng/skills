@@ -460,3 +460,85 @@ elif [ -z "$tdd_rerun_errs" ]; then
 else
   bad "TDD rerun contract missing:$tdd_rerun_errs"
 fi
+
+# TDD reports ordered, redacted attempts; in-flow state keeps history, while
+# standalone reports in chat and preserves the independent verification gates.
+tdd_reporting_errs=$(run_embedded_python_guard <<'PY'
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
+
+tdd = read_skill(Path("skills/tdd/SKILL.md"))
+execute = read_skill(Path("skills/execute-tasks/SKILL.md"))
+workflow = read_skill(Path("skills/new-feature/SKILL.md"))
+
+def body(text, heading):
+    match = re.search(rf"^{heading}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    return match.group(1) if match else ""
+
+checks = {
+    "reporting": (
+        body(tdd, r"## Reporting the loop"),
+        (
+            r"selected command and its source once.*each attempt against it in sequence.*key assertion or failure reason.*discovery and rerun counts",
+            r"`PASS`.*`FAIL`.*`NOT RUN`.*separate `BLOCKED`.*`FAIL \(expected RED\)`",
+            r"never replaces the expected RED or earlier failures",
+            r"redact sensitive values",
+            r"report in chat by default.*local report only when the user asks",
+            r"verification skill never stores execution history",
+            r"full test suite and every project-required check.*including lint where the project requires it.*existing pure documentation or other no-test exemptions",
+        ),
+    ),
+    "state": (
+        body(execute, r"## Shared: state-file updates \(both modes\)"),
+        (
+            r"command and its source once.*each attempt references them",
+            r"`PASS`.*`FAIL`.*`NOT RUN`.*`BLOCKED`",
+            r"`FAIL \(expected RED\)`.*never overwrites earlier failures or `FAIL \(expected RED\)`",
+            r"does not count toward the local implementer's two repair rounds",
+            r"redact sensitive command and output values",
+        ),
+    ),
+    "inline": (
+        body(execute, r"## Inline mode — per-task loop"),
+        (
+            r"existing pure documentation or other no-test exemptions.*never invent a test",
+            r"After each related implementation or repair, automatically rerun the same authorized test and append",
+            r"use the automatic rerun result.*without running the test again",
+            r"keep earlier failures in the history",
+        ),
+    ),
+    "step5": (
+        body(workflow, r"## Step 5 — Execute tasks \(TDD\)"),
+        (
+            r"ordered verification history",
+            r"command and source once.*each attempt references them",
+            r"`PASS`.*`FAIL`.*`NOT RUN`.*separate `BLOCKED`.*`FAIL \(expected RED\)`",
+            r"latest PASS never overwrites earlier failures or the expected RED",
+            r"expected RED does not count toward",
+            r"preserve existing authorized test exemptions.*pure documentation or other no-test work",
+            r"required Step 5 check must be `PASS` before handing off to the independent Step 6 full suite, lint",
+            r"automatic rerun result is the GREEN evidence.*do not invoke the test again",
+        ),
+    ),
+}
+for name, (text, patterns) in checks.items():
+    if not text:
+        print(f"tdd-reporting:missing-{name}-section")
+        continue
+    for index, pattern in enumerate(patterns, 1):
+        if not re.search(pattern, text, re.I | re.S):
+            print(f"tdd-reporting:{name}-rule-{index}-missing")
+
+PY
+)
+if printf '%s' "$tdd_reporting_errs" | $G -q -E "Traceback|py-guard-crashed|could not run"; then
+  bad "TDD reporting contract check crashed:$tdd_reporting_errs"
+elif [ -z "$tdd_reporting_errs" ]; then
+  ok "TDD reporting keeps ordered redacted attempts and independent verification gates"
+else
+  bad "TDD reporting contract missing:$tdd_reporting_errs"
+fi

@@ -49,6 +49,12 @@ Select the smallest check that actually runs the target test, in this order: the
 
 Before running it, check authorization for the direct command and every indirect command or script it invokes. Authorized, read-only validation checks may run during skill generation. Do not write generated skill files before explicit confirmation; when generating a verification skill, keep validation read-only. Authorized tests may rerun automatically, including isolated test data operations inside the authorized scope. Ask before data changes outside the authorized scope. When a script, configuration, test selection, or dependency changes, revalidate the mapping and permissions. If the command cannot be run safely, stop and report the blocker rather than rerunning it.
 
+## Reporting the loop
+
+Report the selected command and its source once, then record each attempt against it in sequence with the result, the key assertion or failure reason, and discovery and rerun counts. Use `PASS`, `FAIL`, and `NOT RUN`, add a separate `BLOCKED` reason for environment, data, or permission gaps, and label expected TDD red `FAIL (expected RED)`. A later PASS never replaces the expected RED or earlier failures in the report. Redact sensitive values in every reported command and output before showing or storing it.
+
+In-flow, return the ordered attempts to the coordinator for the existing run state. Standalone, report in chat by default and write a local report only when the user asks for one. A generated verification skill never stores execution history. Before claiming standalone completion, run the full test suite and every project-required check, including lint where the project requires it; use the existing pure documentation or other no-test exemptions without inventing a test.
+
 ## The loop
 
 **RED — write the failing test.** One behavior, clear name that reads like a specification ("user can checkout with valid cart"), real code — mocks only when unavoidable. Before mocking a dependency, understand its real behavior — a mock of something you haven't read can make the test lie.
@@ -116,7 +122,7 @@ Reproduce the bug with a failing test first. Watch it fail, fix the code, watch 
 
 ## dev-flow integration
 
-**Standalone mode:** any repo, no state file needed — apply the loop to the task at hand. Before claiming done: every test written first and watched failing; full suite green; output pristine. (In dev-flow, the step 6 test gate runs this check — standalone, you run it yourself.)
+**Standalone mode:** any repo, no state file needed — apply the loop to the task at hand. Follow the reporting rules above. Before claiming done: every behavior test written first and watched failing; full suite and every project-required check green; output pristine. Use the existing pure documentation or other no-test exemptions instead of forcing RED. Environment, data, or permission gaps remain BLOCKED and are never reported as passed. Standalone runs these checks itself; in-flow, the independent step 6 test gate runs the full suite and lint.
 
 **In-flow mode:** `dev-flow:execute-tasks` (step 5) invokes this skill per task, in both its modes — inline runs the loop directly; subagent dispatches implementers who follow it. In-flow rules:
 
