@@ -194,12 +194,16 @@ Do not apply another host's defaults. Preserve ordinary config-only
 review gates, risk triggers and the eleven-step lifecycle.
 
 1. Ask for missing choices at the existing role confirmation. For native
-   sessions use a fresh child with the confirmed inherited selection or
-   requested `native:inherit`, `native:flash` or `native:pro` tier. Use
-   only tiers the active tool actually supports. Never translate a pinned
-   model into a tier. Record the observed model separately from the tier.
-   Reject mismatches. For an exact request require verified pinning or a
-   mapping accepted under Host capabilities before dispatch.
+   sessions use a fresh child with the confirmed inherited selection, a
+   requested `native:inherit`, `native:flash` or `native:pro` tier, or an
+   exact `antigravity:<exact-model>` pin (for example,
+   `antigravity:Gemini Neon (High)`). Use only tiers or exact model names
+   the active `invoke_subagent` `Model` schema enum actually supports.
+   Never translate a pinned model into a tier or substitute another model.
+   Record the observed model separately from a tier. Reject mismatches or
+   schema exclusions (`BLOCKED`). For any other exact request require
+   verified pinning or a mapping accepted under Host capabilities before
+   dispatch.
 2. Check the actual tool schema, permissions, context and all resolved
    identities before the first member of a batch. Reject duplicate
    effective routes after mapping. Repeat live checks for each invocation
@@ -252,14 +256,19 @@ Missing both record fields is legacy. An incomplete listed record is an
 error. Stop without altering the run on incompatible host or mode.
 
 Write the expanded route on each Roles line, never an `alias:` reference.
-On Antigravity only, `native:<tier>` is valid for all three roles when the
-tier is `inherit`, `flash` or `pro` and a matching saved record is present.
+On Antigravity only, `native:<tier>` (`inherit`, `flash` or `pro`) and
+`antigravity:<exact-model>` (a non-empty, stripped, printable exact model
+name) are valid for all three roles when a matching saved record is present.
 For example, store `- Tester: native:flash` for an approved `alias:fast`
-that expands to that tier. Keep `Request: alias:fast`, `Mode: native`,
+that expands to that tier, or `- Reviewer: antigravity:Gemini Neon (High)`
+for a pinned model. Keep `Request: alias:fast`, `Mode: native`,
 `Resolved ID: _(tier: flash)_` and the expansion and sources in Mapping
-evidence. For a direct tier request keep the literal route in Request.
-Reject a missing or inconsistent record, unsupported tier or incompatible
-host before dispatch. Never derive a replacement from current aliases.
+evidence for a tier; for `antigravity:<exact-model>`, store `Mode: native`
+and `Resolved ID: <exact-model>` (the exact pinned ID, never a tier marker).
+For a direct tier or pinned-model request keep the literal route in Request.
+Reject a missing or inconsistent record, unsupported tier or model, or
+incompatible host before dispatch. Never derive a replacement from current
+aliases.
 
 Record every confirmed layered role, including overrides, using the five
 fields below. Keep the original request and put alias evidence (expanded

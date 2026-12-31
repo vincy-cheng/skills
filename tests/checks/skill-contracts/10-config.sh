@@ -35,3 +35,13 @@ if [ "$native_contract" = 1 ] &&
 else
   bad "missing native tier record or resume contract"
 fi
+
+ag_pin_contract=1
+for entry in references/model-routing.md skills/new-feature/references/state-fields.md skills/execute-tasks/SKILL.md skills/test/SKILL.md skills/review/SKILL.md; do
+  "$G" -Fq 'antigravity:<exact-model>' "$entry" || ag_pin_contract=0
+done
+if [ "$ag_pin_contract" = 1 ]; then
+  ok "Antigravity exact model pinning documented across routing and role gates"
+else
+  bad "missing antigravity:<exact-model> pinning contract"
+fi
