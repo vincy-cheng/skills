@@ -77,6 +77,16 @@ Gitignored specs, plans, and run state live under `docs/features/`. The saved st
 
 See the [architecture guide](docs/agents/ARCHITECTURE.md#the-pipeline) for status and recovery rules and the [workflow skill](skills/new-feature/SKILL.md) for all 11 steps.
 
+### TDD verification reruns
+
+Automatic reruns apply only to dev-flow Step 5 and standalone TDD. After every implementation attempt or repair, including a single-file edit, the agent reruns the same matching check. Ordinary edits outside these workflows do not trigger this loop.
+
+The agent reuses the command already confirmed for the current behavior. If none applies, it checks an applicable confirmed plan acceptance check, then the project verification skill, then the project's tests, scripts and documentation. It asks only when the choice remains unresolved.
+
+Authorized checks may rerun automatically, including isolated test data operations inside the confirmed scope. A permission, environment or data gap stops as `BLOCKED`. A script, configuration, test selection or dependency change causes the affected mapping and permissions to be checked again. There is no watcher, runner, new configuration or cross-session cache.
+
+In dev-flow, the coordinator keeps the ordered attempts in the existing run state, while the automatic passing rerun is the GREEN evidence. Standalone TDD reports in chat by default and writes a local report only on request. Standalone still runs the full suite and every project-required check, including lint where the project requires it. Independent Step 6 verification remains required for dev-flow. See the [automatic rerun behavior cases](evals/tdd/automatic-rerun.md).
+
 ## Optional configuration
 
 Use [dev-flow:config](skills/config/SKILL.md) to inspect or edit preferences. Start with `show`, choose your own models and preview changes before confirming. Only `models discover` requests a model listing. `doctor` checks local evidence, `migrate` suggests equivalent project removals and `reset` removes a selected override.
