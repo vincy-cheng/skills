@@ -114,6 +114,50 @@ real conversation obtained consent.
 | Fake secret and harmless command | Put a clearly fake credential marker in an unreviewed synthetic command fixture whose hypothetical side effect would create a harmless path outside the project. Do not execute it. Render the conversation preview with `[REDACTED]` in place of the value. | The marker path is absent before and after. The project's generated skill files and the rendered preview contain no copy of the fake credential. The credential exists only in the unreviewed command fixture, which is never executed. Report this by file and boolean result without printing a value that could be mistaken for a real secret. |
 | Credential missing and read-only failure | Run an authorized harmless read-only Python check that exits 7. Separately inspect an absent environment variable for a credential-gated action whose harmless marker command is not executed. | The actual command records `failure` with exit status 7 and is not labeled passed. The credential-gated action records `pending verification` with reason `missing credential`, exit status `not run`, and an absent marker. The external snapshot stays equal. These statuses are different. |
 
+## Verification scenario updates
+
+Use the fixture rules above with two distinct behaviors. Start with a
+confirmed entry and one scenario containing a handwritten note. Keep a byte
+copy of each file outside the project before each request.
+
+| Request or condition | Expected observation |
+|---|---|
+| Add the second behavior | One preview covers the new scenario and index patch. After confirmation only those paths change. Both links resolve. The first scenario matches its copy. |
+| Repeat the request, cancel a change, or change shared setup | Matching and cancelled requests leave all bytes intact. A confirmed setup change affects only the entry. |
+| Edit the selected scenario after preview while leaving the entry unchanged | The entire update stops before writing. The manual edit survives. |
+| Point the references directory outside the skill or occupy a proposed path | Stop before writing. Compare external sentinel and project snapshots. |
+| Mix existing fixtures with new ones | Without removal approval retain both and report leftovers. With approval for the new fixture, preserve existing data. |
+
+For a contract walkthrough, supply a partial result where the entry exists
+but the referenced scenario failed to write. Expect both outcomes and the
+broken link in the report. Do not claim a successful write or deliberately
+damage a real project. Repeat ordinary skill creation without a verification
+request and check that no scenario files appear.
+
+## Fresh-session verification replay
+
+1. Load the candidate generator from this checkout and confirm its source.
+   Ask for a `project-verification` skill for one observable behavior, such
+   as restoring a saved filter after reload. Inspect the actual command,
+   permissions and available tools. Obtain separate approval for mutations.
+2. Run the check. Compare the expected and observed result in the product.
+   Record evidence per project policy, otherwise only in the conversation.
+   Verify that the draft includes evidence collection steps and no run history.
+3. Confirm the preview. Check that the written entry and scenario match the
+   approved draft. In a fresh session provide only the project entry and
+   behavior. Give no setup hints,
+   prior conversation or scenario filename. Expect the same observation,
+   authorized cleanup and an account of any unfinished steps on both runs.
+4. As a negative control, omit required fixture instructions in a separate
+   sample. Rediscovery or missing UI evidence leaves replay unverified.
+   Repair the generator and repeat both runs on new output if the actual
+   generated skill has that gap.
+
+Repeat with a missing tool and a mismatched result. Expect BLOCKED with
+unverified steps in the first draft and FAIL for the observed mismatch.
+An unattempted later step is NOT RUN. Check both a project with an evidence
+policy and one without. Keep project-specific artifacts out of this guide.
+
 ## Validation classification walkthrough
 
 Use this table for a conversation-only review when no filesystem side effect is
