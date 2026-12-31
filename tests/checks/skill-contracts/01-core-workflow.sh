@@ -226,6 +226,91 @@ PY
 )
 if [ -z "$gate24_errs" ]; then ok "risk-tiered review structurally present (plan Risk line + step-7 recheck + focused reviewer)"; else bad "risk-tier concept missing:$gate24_errs"; fi
 
+# Acceptance preflight rules connect plan evidence, approval, issues, and TDD.
+acceptance_preflight_errs=$(python3 -B - <<'PY'
+import re
+from pathlib import Path
+
+try:
+    plan = Path("skills/plan/SKILL.md").read_text()
+    tdd = Path("skills/tdd/SKILL.md").read_text()
+except FileNotFoundError as error:
+    print(f"acceptance preflight:missing-{error.filename}")
+else:
+    plan_item2_match = re.search(
+        r"^2\. \*\*Global Constraints\*\*.*?(?=^3\. |\Z)", plan, re.M | re.S
+    )
+    plan_issue_row_match = re.search(r"^\| Issue draft \|[^\n]*", plan, re.M)
+    tdd_red_match = re.search(r"\*\*Verify RED\.\*\*.*?(?=\*\*GREEN)", tdd, re.S)
+    plan_item2 = plan_item2_match.group(0) if plan_item2_match else ""
+    plan_issue_row = plan_issue_row_match.group(0) if plan_issue_row_match else ""
+    tdd_red = tdd_red_match.group(0) if tdd_red_match else ""
+
+    def require(label, pattern, text):
+        if not re.search(pattern, text, re.I | re.S):
+            print(f"acceptance preflight:{label}")
+
+    require("plan-item2-acceptance-preflight", r"\bacceptance preflight\b", plan_item2)
+    require("plan-item2-unconfirmed-environment", r"\bunconfirmed environment\b", plan_item2)
+    require("plan-item2-only", r"\bonly\b", plan_item2)
+    require("plan-item2-critical", r"\bcritical\b", plan_item2)
+    require(
+        "plan-item2-reuse-current-evidence",
+        r"\breuse\b.{0,80}\bcurrent evidence\b",
+        plan_item2,
+    )
+    require("plan-item2-no-rerun", r"(?:do not|never)\s+re-?run\b", plan_item2)
+    require("plan-item2-example-sign-in", r"\bsign in\b", plan_item2)
+    require("plan-item2-example-fixture", r"\bfixture\b", plan_item2)
+    require("plan-item2-example-browser", r"\bbrowser\b", plan_item2)
+    require(
+        "plan-item2-example-feature-absent",
+        r"\bfeature may be absent\b|\bstill be absent\b",
+        plan_item2,
+    )
+    require("plan-item2-record-setup", r"\bsetup\b", plan_item2)
+    require("plan-item2-record-entry-point", r"\bentry point\b", plan_item2)
+    require("plan-item2-record-observation", r"\bobservation\b", plan_item2)
+    require(
+        "plan-item2-record-expected-evidence", r"\bexpected evidence\b", plan_item2
+    )
+    require("plan-item2-record-blocker", r"\bblocker\b", plan_item2)
+    require(
+        "plan-item2-reuse-link",
+        r"(?:\blink\w*\b.{0,120}(?:\bverification skill\b|\btesting documentation\b)|(?:\bverification skill\b|\btesting documentation\b).{0,120}\blink\w*\b)",
+        plan_item2,
+    )
+    require(
+        "plan-item2-unverified-confirmation",
+        r"\bunverified acceptance path\b.{0,260}\bexplicit\s+user\s+confirmation\b.{0,80}\beach.{0,10}path\b.{0,80}\bbefore approval\b",
+        plan_item2,
+    )
+    require(
+        "plan-issue-unverified-path",
+        r"\bunverified acceptance path\b",
+        plan_issue_row,
+    )
+    require("plan-issue-blocker", r"\bblocker\b", plan_issue_row)
+    require(
+        "tdd-red-environment-never-red",
+        r"\benvironment failure\b.{0,40}\bnever counts as RED\b",
+        tdd_red,
+    )
+    require("tdd-red-blocker", r"\bblocker\b", tdd_red)
+    require("tdd-red-acceptance-preflight", r"\bacceptance preflight\b", tdd_red)
+    require(
+        "tdd-red-missing-local-test-fixture",
+        r"\bmissing local test fixture\b",
+        tdd_red,
+    )
+PY
+)
+if [ -z "$acceptance_preflight_errs" ]; then
+  ok "acceptance preflight rules are explicit in plan and TDD"
+else
+  bad "acceptance preflight contract missing:$acceptance_preflight_errs"
+fi
+
 # Specs own the agreed acceptance contract; plans trace requirements and evidence.
 spec_plan_errs=$(python3 -B - <<'PY'
 import re

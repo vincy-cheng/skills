@@ -23,7 +23,7 @@ A plan serves these consumers; every one must be satisfiable from the plan docum
 
 | Consumer | What it needs from the plan |
 |----------|------------------------------|
-| Issue draft | Overview text, scope, acceptance-criteria fragments per task |
+| Issue draft | Overview text, scope, acceptance-criteria fragments per task including each unverified acceptance path and its blocker |
 | Task execution (TDD) | Ordered bite-sized tasks; per-task Files block; test-first shape via `dev-flow:tdd` |
 | State file | The task list, copyable verbatim as `- [ ]` items |
 | Coverage checks (test/review) | Plan tasks to check spec/plan coverage against |
@@ -45,6 +45,15 @@ In this order:
 
 1. **Overview** — one paragraph; what changes end-to-end; links the spec (a `docs/features/specs/YYYY-MM-DD-<feat-name>-design.md` path — never linked from committed files).
 2. **Global Constraints** — rules every task inherits: conventions, never-commit rules, commit style, suite-green requirement, and confirmed repository verification commands. Resolve spec paths and interfaces marked for verification against the repository before assigning them to tasks. Flag any required command that still needs confirmation.
+   - **Acceptance preflight:** Apply only to a critical check that depends on an unconfirmed environment.
+   - Reuse current evidence; do not rerun it.
+   - Try the smallest representative path before approval.
+   - Example: the test account can sign in, the fixture is available, and the browser can inspect the state.
+   - The proposed feature may still be absent.
+   - Record setup, entry point, observation, expected evidence, and blocker.
+   - An environment failure leaves that path as an unverified acceptance path.
+   - Approval needs explicit user confirmation of each such path before approval.
+   - Reusable setup stays in the repository's verification skill or testing documentation; the plan links to it and never copies it.
 3. **Flow Chart** — mandatory (see below).
 4. **File Structure** — the files created/modified, as a tree keyed to tasks.
 5. **Tasks** — the task list (rules below).

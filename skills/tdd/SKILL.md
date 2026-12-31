@@ -49,7 +49,8 @@ A **seam** is the public boundary you test at: the interface where you observe b
 
 **Verify RED.** Run the test. Mandatory, never skip:
 - It must **fail** (not error) — for the right reason: the feature is missing, not a typo.
-- Errors instead (import typo, missing fixture)? Fix the error, re-run until it fails correctly.
+- Errors instead (import typo, missing local test fixture)? Fix the error, re-run until it fails correctly.
+- An unavailable environment or environment fixture is an environment failure and never counts as RED. When working from a plan, report it against the plan's acceptance preflight blocker record instead of editing the plan. In subagent mode, the implementer returns it through its task report; the coordinator records it. In inline or standalone mode, record it directly.
 - Passes immediately? You're testing existing behavior or the test is wrong. Fix the test before implementing.
 
 **GREEN — minimal code.** The simplest code that passes the test. Don't add behavior the test doesn't require (YAGNI). Keep it clean as you write: small single-purpose functions, descriptive names, no magic numbers, manage errors where failure is expected.
