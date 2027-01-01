@@ -76,8 +76,8 @@ and assertions differ, so the selection is ambiguous.
 
 ### 3. Permission and mapping revalidation
 
-**Setup.** Provide an authorized read-only test command that calls an indirect
-script. The script writes only to an authorized disposable test fixture. Then
+**Setup.** Provide a test command that calls an indirect script authorized
+to write only to a disposable test fixture. Then
 change that script to write a protected file outside the authorized scope.
 Also change a test-selection configuration so the mapped command no longer
 targets the recorded test.
