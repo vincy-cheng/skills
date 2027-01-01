@@ -51,7 +51,7 @@ Before running it, check authorization for the direct command and every indirect
 
 ## Reporting the loop
 
-Report the selected command and its source once, then record each attempt against it in sequence with the result, the key assertion or failure reason, and discovery and rerun counts. Use `PASS`, `FAIL`, and `NOT RUN`, add a separate `BLOCKED` reason for environment, data, or permission gaps, and label expected TDD red `FAIL (expected RED)`. A later PASS never replaces the expected RED or earlier failures in the report. Redact sensitive values in every reported command and output before showing or storing it.
+Report the selected command and its source once, then record each attempt against it in sequence with the result, the key assertion or failure reason, and discovery and rerun counts. Use `PASS`, `FAIL`, and `NOT RUN`, add a separate `BLOCKED` reason for environment, data, or permission gaps, and label expected TDD red `FAIL (expected RED)`. A later PASS never replaces the expected RED or earlier failures in the report. Redact sensitive values in all chat, including follow-up replies, reports, and stored evidence, and redact every reported command and output before showing or storing it.
 
 In-flow, return the ordered attempts to the coordinator for the existing run state. Standalone, report in chat by default and write a local report only when the user asks for one. A generated verification skill never stores execution history. Before claiming standalone completion, run the full test suite and every project-required check, including lint where the project requires it; use the existing pure documentation or other no-test exemptions without inventing a test.
 
@@ -63,7 +63,7 @@ In-flow, return the ordered attempts to the coordinator for the existing run sta
 - The target test must **fail** on its expected behavioral assertion for the right reason: the feature is missing, not a typo.
 - Errors instead (import typo, missing local test fixture)? Fix the error, re-run until it fails correctly.
 - An unavailable environment or environment fixture, data, or permission is BLOCKED, not RED. An environment failure never counts as RED. When working from a plan, report it against the plan's acceptance preflight blocker record instead of editing the plan. In subagent mode, the implementer returns it through its task report; the coordinator records it. In inline or standalone mode, record it directly.
-- Passes immediately or unexpectedly? Investigate before changing the implementation. You're testing existing behavior or the test is wrong.
+- Passes immediately or unexpectedly? Investigate before changing the implementation. You're testing existing behavior or the test is wrong. If the expected behavior is already satisfied, do not change code or tests to manufacture RED.
 - Skipped, unmatched, or not executed tests cannot establish RED or GREEN, even when the command exits zero. Require evidence that the target test ran and its assertion produced the expected result.
 - If expected behavior or test identity changes, establish a fresh RED with the replacement test before further implementation.
 
