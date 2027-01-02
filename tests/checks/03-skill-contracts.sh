@@ -11,7 +11,8 @@ for contract_fragment in \
   08-task-outcomes \
   09-create-project-skill \
   10-config \
-  11-recurring-work; do
+  11-recurring-work \
+  12-retrospective; do
   contract_path="tests/checks/skill-contracts/$contract_fragment.sh"
   [ -f "$contract_path" ] || { echo "FAIL: missing fragment $contract_path"; exit 1; }
   source "$contract_path"
