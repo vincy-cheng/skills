@@ -1,6 +1,6 @@
 # Agent docs — index
 
-`dev-flow` provides a guided development workflow for Claude Code and Codex. Markdown skills define the workflow. A command wrapper starts it, and Claude Code hooks show live run status. Read the map relevant to your task.
+`dev-flow` provides a guided development workflow for Claude Code and Codex. For Antigravity, check the [package and client matrix](../../README.md#antigravity-app-and-cli) before assuming a capability. Markdown skills define the workflow. A command wrapper starts it, and Claude Code hooks show live run status. Read the map relevant to your task.
 
 ## Maps
 
@@ -13,7 +13,7 @@
 
 - The user-facing phases are define / build / verify / deliver. The internal 11-step gate table lives in [new-feature](../../skills/new-feature/SKILL.md). [The command wrapper](../../commands/new-feature.md) delegates to it.
 - Run `bash tests/check.sh` for consistency and subprocess tests. Sandbox cases require macOS with working `sandbox-exec`. Run [skill evals](../../evals/README.md) separately.
-- Use `/bootstrap` for project setup. Configure branch names in `.dev-flow/config.json`. The packaged version numbers are owned by [Claude Code metadata](../../.claude-plugin/plugin.json) and [Codex metadata](../../.codex-plugin/plugin.json).
+- Use `/bootstrap` for project setup. Configure branch names in `.dev-flow/config.json`. The packaged version numbers are owned by [Claude Code metadata](../../.claude-plugin/plugin.json), [Codex metadata](../../.codex-plugin/plugin.json), and [Antigravity metadata](../../.antigravity-plugin/plugin.json).
 - In-flow build doc fixes stay in their task commit. Standalone doc updates use separate `docs:` commits.
 - Resume with `/new-feature` or `$dev-flow:new-feature` without arguments. See [how run state works](ARCHITECTURE.md#state-files-source-of-truth). Consult [issues](https://github.com/vincy-cheng/skills/issues) for open work and [merged pull requests](https://github.com/vincy-cheng/skills/pulls?q=is%3Apr+is%3Amerged) for shipped changes.
 

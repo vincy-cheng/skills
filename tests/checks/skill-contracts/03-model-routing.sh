@@ -6,7 +6,7 @@ gate25_errs=$(python3 -B - <<'PY'
 import re
 import sys
 sys.path.insert(0, "tests/lib")
-from sections import section
+from sections import read_skill, section
 from pathlib import Path
 
 rt = "references/model-routing.md"
@@ -15,6 +15,19 @@ try:
 except FileNotFoundError:
     print(f"{rt}:missing")
 else:
+    for surface in ("Antigravity App", "Antigravity CLI"):
+        rows = [row for row in text.splitlines() if row.startswith(f"| `{surface}` |")]
+        if len(rows) != 1 or not all(field in rows[0] for field in
+                                     ("invoke_subagent", "tester", "reviewer", "read-only", "tier")):
+            print(f"routing:incomplete-capabilities:{surface}")
+    for rule in ("no replacement member", "before the first member", "observed model",
+                 "cannot prove read-only", "explicit external"):
+        if rule not in text:
+            print(f"routing:missing-capability-check:{rule}")
+    for phrase in ("--saved", "unrecorded legacy role", "before the first affected dispatch",
+                   "alias evidence", "tier marker", "changed batch"):
+        if phrase not in text:
+            print(f"routing:missing-resume-rule:{phrase}")
     # lane grammar keywords + config schema example + resolution rule + sandbox + error contract
     for kw, name in ((r"claude:<name>", "routing:no-claude-lane"),
                      (r"cli:<tool>/<model>", "routing:no-cli-lane"),
@@ -56,7 +69,7 @@ else:
 for rel in ("skills/execute-tasks/SKILL.md", "skills/test/SKILL.md", "skills/review/SKILL.md",
             "skills/brainstorm/SKILL.md"):
     try:
-        text = Path(rel).read_text()
+        text = read_skill(Path(rel))
     except FileNotFoundError:
         print(f"{rel}:missing")
         continue
@@ -69,7 +82,7 @@ for rel in ("skills/execute-tasks/SKILL.md", "skills/test/SKILL.md", "skills/rev
 
 nf_path = Path("skills/new-feature/SKILL.md")
 try:
-    nf = nf_path.read_text()
+    nf = read_skill(nf_path)
 except FileNotFoundError:
     print("skills/new-feature/SKILL.md:missing")
 else:
@@ -110,9 +123,12 @@ if [ -z "$gate25_errs" ]; then ok "model routing structurally present (lanes doc
 # and the Claude command wrapper must point at its engine without duplicating it.
 source_pointer_errs=$(python3 -B - <<'PY'
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 import re
-review = Path("skills/review/SKILL.md").read_text()
-feature = Path("skills/new-feature/SKILL.md").read_text()
+review = read_skill(Path("skills/review/SKILL.md"))
+feature = read_skill(Path("skills/new-feature/SKILL.md"))
 wrapper = Path("commands/new-feature.md").read_text()
 case12 = Path("evals/model-routing/cases/12-reviewer-group-rework/graders/grader.md").read_text()
 for name, text in (("review", review), ("new-feature", feature)):
@@ -518,11 +534,33 @@ PY
 )
 if [ -z "$reviewer_batch_errs" ]; then ok "per-step reviewer maps and precedence are documented"; else bad "reviewer-list contract missing:$reviewer_batch_errs"; fi
 
-# Task 5 (#100): public config example and bootstrap preservation contract.
-reviewer_docs_errs=$(python3 -B - <<'PY'
+# The full example shows all four steps. Runtime configuration may omit steps.
+reviewer_docs_errs=$(run_embedded_python_guard <<'PY'
 import json
 import re
 from pathlib import Path
+
+
+def validate_example(routes):
+    counts = {"red_team": 2, "plan_review": 1, "main_review": 1, "focused_review": 2}
+    if not isinstance(routes, dict) or routes.keys() != counts.keys():
+        return "incomplete-map"
+    for step, count in counts.items():
+        entries = routes[step]
+        if not isinstance(entries, list) or len(entries) != count:
+            return f"wrong-count:{step}"
+        if any(not isinstance(entry, str) or not entry.strip() for entry in entries):
+            return f"invalid-entry:{step}"
+        if len(set(entries)) != count:
+            return f"duplicate-entry:{step}"
+
+
+valid = dict(red_team=["a", "b"], plan_review=["a"], main_review=["a"], focused_review=["a", "b"])
+assert validate_example(valid) is None
+assert validate_example({k: v for k, v in valid.items() if k != "main_review"}) == "incomplete-map"
+for invalid in ([], "session", [7], ["   "]):
+    assert validate_example(dict(valid, main_review=invalid))
+assert validate_example(dict(valid, red_team=["a", "a"])) == "duplicate-entry:red_team"
 
 readme = Path("README.md").read_text()
 bootstrap = Path("skills/bootstrap/SKILL.md").read_text()
@@ -535,15 +573,10 @@ else:
     except json.JSONDecodeError:
         print("reviewer-docs:invalid-json-example")
     else:
-        keys = ("red_team", "plan_review", "focused_review")
-        expected_counts = {"red_team": 2, "plan_review": 1, "focused_review": 2}
-        for host_map in ("codex_reviewers", "reviewers"):
-            routes = config.get(host_map, {})
-            if not isinstance(routes, dict) or set(routes) != set(keys):
-                print(f"reviewer-docs:incomplete-map:{host_map}")
-            for step, count in expected_counts.items():
-                if not isinstance(routes.get(step), list) or len(routes[step]) != count:
-                    print(f"reviewer-docs:wrong-count:{host_map}:{step}")
+        for host in ("codex_reviewers", "reviewers"):
+            error = validate_example(config.get(host) if isinstance(config, dict) else None)
+            if error:
+                print(f"reviewer-docs:{host}:{error}")
 if not re.search(r"bootstrap.{0,160}(?:preserv|keep).{0,160}codex_reviewers", readme, re.I | re.S):
     print("reviewer-docs:readme-no-bootstrap-preservation")
 if not re.search(r"preserv.{0,180}(?:codex_reviewers|reviewers).{0,180}(?:existing|other|unrelated).{0,180}key", bootstrap, re.I | re.S):
@@ -567,7 +600,7 @@ from pathlib import Path
 import re
 import sys
 sys.path.insert(0, "tests/lib")
-from sections import section
+from sections import read_skill, section
 
 sites = (
     ("new-feature", "Step 5"),
@@ -580,7 +613,7 @@ sites = (
     ("review", "Focused review"),
 )
 for skill, heading in sites:
-    body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading)
+    body = section(read_skill(Path(f"skills/{skill}/SKILL.md")), heading)
     if "../../references/custom-cli-adapters.md#custom-cli-dispatch" not in body:
         print(f"{skill}:{heading}:missing-adapter-dispatch-pointer")
     if "references/model-routing.md#custom-cli-dispatch" in body:
@@ -624,7 +657,7 @@ for fragment, label in (
 if not re.search(r"missing or unreadable.{0,120}stop.{0,120}selected route", routing, re.I | re.S):
     print("routing:missing-adapter-stop-behavior")
 
-task_loop = section(Path("skills/execute-tasks/SKILL.md").read_text(), "Subagent dispatch")
+task_loop = section(read_skill(Path("skills/execute-tasks/SKILL.md")), "Subagent dispatch")
 report_step = task_loop.partition("\n4. **Handle the report:**")[2].partition("\n5. **Review the task yourself**")[0]
 if not any(all(fragment in line for fragment in ("For a custom adapter", "`needs_context`", "`worker_failed`", "stop"))
            for line in report_step.splitlines()):
@@ -641,7 +674,7 @@ if not any("For other subagent lanes" in line and "git diff <BASE>..HEAD" in lin
            for line in review_step.splitlines()):
     print("custom-implementer:committed-range-not-scoped-to-other-lanes")
 
-feature_execute = section(Path("skills/new-feature/SKILL.md").read_text(), "Step 5")
+feature_execute = section(read_skill(Path("skills/new-feature/SKILL.md")), "Step 5")
 if "committing each task through the selected route" not in feature_execute:
     print("custom-implementer:orchestrator-ignores-commit-procedure")
 
@@ -677,7 +710,7 @@ fi
 shared_consumer_errs=$(run_embedded_python_guard <<'PY'
 import sys
 sys.path.insert(0, "tests/lib")
-from sections import section
+from sections import read_skill, section
 from pathlib import Path
 
 routing = Path("references/model-routing.md").read_text()
@@ -708,7 +741,7 @@ sites = (
     ("review", "Focused review", True),
 )
 for skill, heading, uses_saved in sites:
-    body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading)
+    body = section(read_skill(Path(f"skills/{skill}/SKILL.md")), heading)
     label = f"{skill}:{heading.lower().replace(' ', '-')}"
     if not body:
         print(f"{label}:section-missing")
@@ -727,25 +760,25 @@ for skill, heading in (
     ("test", "Dispatch the tester subagent"),
     ("review", "Dispatch the reviewer subagent"),
 ):
-    body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading).lower()
+    body = section(read_skill(Path(f"skills/{skill}/SKILL.md")), heading).lower()
     for marker in ("one literal argument", "without shell expansion"):
         if marker not in body:
             print(f"{skill}:missing-cli-literal-boundary:{marker.replace(' ', '-')}")
 
 for skill in ("brainstorm", "plan"):
-    text = Path(f"skills/{skill}/SKILL.md").read_text()
+    text = read_skill(Path(f"skills/{skill}/SKILL.md"))
     heading = "Model routing" if skill == "brainstorm" else "Plan review pass"
     body = section(text, heading).lower()
     for marker in ("config-only", "announce", "before dispatch", "without a new prompt", "no saved"):
         if marker not in body:
             print(f"{skill}:config-only-route-missing:{marker.replace(' ', '-')}")
 
-review_before = section(Path("skills/review/SKILL.md").read_text(), "Before starting").lower()
+review_before = section(read_skill(Path("skills/review/SKILL.md")), "Before starting").lower()
 for marker in ("ignore", "literal shared", "codex:<model>"):
     if marker not in review_before:
         print(f"review:before-starting-legacy-exclusion-missing-shared-exception:{marker.replace(' ', '-')}")
 
-review_routing = section(Path("skills/review/SKILL.md").read_text(), "Model routing")
+review_routing = section(read_skill(Path("skills/review/SKILL.md")), "Model routing")
 if "#saved-role-records" not in review_routing or "unlisted" not in review_routing:
     print("review:missing-unlisted-role-resume-rule")
 
@@ -755,12 +788,12 @@ standalone_sites = (
     ("review", "Standalone mode"),
 )
 for skill, heading in standalone_sites:
-    body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading).lower()
+    body = section(read_skill(Path(f"skills/{skill}/SKILL.md")), heading).lower()
     for marker in ("codex:<model>", "shared role routing", "before asking", "prefill"):
         if marker not in body:
             print(f"{skill}:standalone-shared-ask-missing:{marker.replace(' ', '-')}")
 
-worker_loop = section(Path("skills/execute-tasks/SKILL.md").read_text(), "Subagent dispatch").lower()
+worker_loop = section(read_skill(Path("skills/execute-tasks/SKILL.md")), "Subagent dispatch").lower()
 for marker in ("same worker", "follow-up", "shared", "report", "commit"):
     if marker not in worker_loop:
         print(f"execute-tasks:shared-worker-context-boundary-missing:{marker}")

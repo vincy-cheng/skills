@@ -9,6 +9,8 @@ description: Use when turning an approved spec or settled requirements into an i
 
 Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
+Only when work appears repeated, consult [recurring work](../../references/recurring-work.md) at delivery of the user's requested outcome. Only the user-facing skill may suggest once, subject to its output contract. Skip nested calls, subagents, internal steps, confirmation prompts and resume events.
+
 Turn an approved design into a complete implementation plan — bite-sized tasks a fresh implementer could execute one by one with TDD.
 
 **Core principle:** The plan is complete only when every downstream consumer can run from it alone. In a dev-flow run those consumers are steps 4–11; standalone, they're whoever executes next. **No implementation action** — the plan is written, presented, and approved; building starts after approval. The terminal state is the approved plan **carrying its `## Plan review pass` section** — see below; a plan without one is not approvable.
@@ -21,7 +23,7 @@ A plan serves these consumers; every one must be satisfiable from the plan docum
 
 | Consumer | What it needs from the plan |
 |----------|------------------------------|
-| Issue draft | Overview text, scope, acceptance-criteria fragments per task |
+| Issue draft | Overview text, scope, acceptance-criteria fragments per task including each unverified acceptance path and its blocker |
 | Task execution (TDD) | Ordered bite-sized tasks; per-task Files block; test-first shape via `dev-flow:tdd` |
 | State file | The task list, copyable verbatim as `- [ ]` items |
 | Coverage checks (test/review) | Plan tasks to check spec/plan coverage against |
@@ -43,6 +45,15 @@ In this order:
 
 1. **Overview** — one paragraph; what changes end-to-end; links the spec (a `docs/features/specs/YYYY-MM-DD-<feat-name>-design.md` path — never linked from committed files).
 2. **Global Constraints** — rules every task inherits: conventions, never-commit rules, commit style, suite-green requirement, and confirmed repository verification commands. Resolve spec paths and interfaces marked for verification against the repository before assigning them to tasks. Flag any required command that still needs confirmation.
+   - **Acceptance preflight:** Apply only to a critical check that depends on an unconfirmed environment.
+   - Reuse current evidence; do not rerun it.
+   - Try the smallest representative path before approval.
+   - Example: the test account can sign in, the fixture is available, and the browser can inspect the state.
+   - The proposed feature may still be absent.
+   - Record setup, entry point, observation, expected evidence, and blocker.
+   - An environment failure leaves that path as an unverified acceptance path.
+   - Approval needs explicit user confirmation of each such path before approval.
+   - Reusable setup stays in the repository's verification skill or testing documentation; the plan links to it and never copies it.
 3. **Flow Chart** — mandatory (see below).
 4. **File Structure** — the files created/modified, as a tree keyed to tasks.
 5. **Tasks** — the task list (rules below).
@@ -65,7 +76,7 @@ Keep it honest: every task node matches a `### Task N` heading; every file under
 - **Risk line** — every task carries a `Risk:` line beside its `**Files:**` block: `Risk: low` or `Risk: high — <category>`. Low must be written explicitly — **unmarked ≠ low** (fail-closed; a task with no Risk line is a defect, not a default-low). High names one of four categories — the bars, not a list: **executable-code** (newly introduced privileged/triggered execution paths, not file-type presence), **destructive-operations** (commands that delete or force-rewrite), **auth-permissions** (auth spine, middleware, permission checks, session handling), **blast-radius** (diff breadth out of proportion to the task's stated scope). The human sees the full risk surface at plan approval. The `Risk:` line rides in the plan's task body only — the state file's Tasks copy stays clean `- [ ]` main text; tier info lands in the state's Risk tier field via the step-7 recheck, not in the copied lines (the verbatim-copyable contract is preserved).
 - **Size classification** — classify review depth before the plan is presented. A plan is **small** only when it has ≤3 tasks, one existing behavior, shared context, no unresolved architecture or cross-system dependency, and every `Risk:` line `low`. Missing or unproven evidence is not small. Otherwise, the plan is ordinary; the four high-risk categories cover any size.
 - **Verbatim-copyable** — the task list is what the state file's Tasks block copies; write them as clean `- [ ]` lines.
-- **Issue material** — each task carries an acceptance fragment the issue can lift directly. Preserve the approved terminology and scope. For a split feature, include the current run’s outcome, verification method, expected result and dependencies in the overview. Distinguish issue prerequisites from task order.
+- **Issue material** — each task carries an acceptance fragment the issue can lift directly. Check each acceptance fragment against the spec. Keep the approved domain term verbatim alongside its observable result and preserve scope. For a split feature, include the current run’s outcome, verification method, expected result and dependencies in the overview. Copy the spec’s Dependencies line, including an explicit “None”. Repeat the concrete input, action and expected result in the plan’s acceptance text so the check can run from the plan alone. Distinguish issue prerequisites from task order.
 - **Verification per task** — name the command that proves the task done (the repo's suite, a grep, a lint run).
 - **Trace agreed acceptance** — link each task to the source requirement and preserve its boundary. Name the verification method and expected evidence. Do not create a reviewer-authored requirement set; reviewers assess the spec's criteria. If a legacy spec lacks acceptance detail, ask the user to fill the gap and record the answer without guessing approval.
 
@@ -83,6 +94,11 @@ Plans are read by humans at every checkpoint. Write them under the brainstorm sk
 Before presenting the plan, check it with fresh eyes and fix inline: every task has a `Risk:` line (a task missing one is a fail-closed defect, not a default-low — fix it before the plan is presented); no placeholders ("TBD", "TODO"); the Flow Chart's nodes match the `### Task N` headings and their files match the `**Files:**` blocks; the task list is clean `- [ ]` lines, copyable verbatim. Check the Markdown layout against the prose-quality rules above.
 
 ## Plan review pass
+
+Apply [layered preferences](../../references/model-routing.md#layered-preferences)
+before legacy defaults. On Antigravity App or CLI follow
+[Antigravity dispatch](../../references/model-routing.md#antigravity-dispatch).
+Use the plan_review group for independent passes.
 
 After generation and self-review, use the size classification.
 

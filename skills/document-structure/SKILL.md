@@ -9,6 +9,8 @@ description: Use to generate or update a repo's agent-facing docs — a layered 
 
 Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
+Only when work appears repeated, consult [recurring work](../../references/recurring-work.md) at delivery of the user's requested outcome. Only the user-facing skill may suggest once, subject to its output contract. Skip nested calls, subagents, internal steps, confirmation prompts and resume events.
+
 Generate and maintain this repo's **agent-facing documentation**: a layered tree under `docs/agents/` built for progressive disclosure — an agent loads the tiny index first, a mid-level map only when working in that area, deep detail only when truly needed. The docs are written for AI coding agents; humans read the README, but keep the prose human-legible for free (plain sentences, no cryptic shorthand).
 
 The skill is **stateless** — the docs themselves are the state. No state file, no gate, no step sequence.
@@ -37,6 +39,19 @@ For a new `AGENTS.md`, use this guidance in a short paragraph.
 > Read the project index first and reuse it while current. Open only references relevant to the task. Implement and verify the requested behavior, keep the code maintainable, and update affected docs as you work. Replace stale notes, save durable decisions in the relevant docs, and use the existing tracker for progress. Keep searches, output, and reports focused.
 
 During an explicit docs update, compare the existing `AGENTS.md` with this guidance before the map scoping shortcut. If an instruction is missing, show the smallest addition and ask before applying it. Preserve local requirements. Equivalent guidance, a conflict with local rules, or a decline leaves that part alone. Check for adoption even when every map is current.
+
+### Recurring-work improvement guidance (opt-in)
+
+Use the canonical standalone block in [Project guidance snippet](../../references/recurring-work.md#project-guidance-snippet) so fresh ordinary coding sessions outside `dev-flow` can follow the recurring-work decision rules without reading plugin files.
+
+- **Opt-in only:** Never add this block during a default generate or update run. Apply it only when the user explicitly requests adoption or `dev-flow:bootstrap` delegates an approved opt-in.
+- **Check before scoping:** Inspect `AGENTS.md` before update mode's map scoping shortcut so adoption still runs when every map under `docs/agents/` is current.
+- **Scoped `AGENTS.md`-only delegation:** When invoked solely for this opt-in (for example, from `dev-flow:bootstrap` when `docs/agents/` is already current or was declined), skip Phase 1–3 tree generation and updates even when `docs/agents/` is absent. If `docs/agents/INDEX.md` does not exist, omit any `docs/agents/INDEX.md` pointer so `Pointer ordering — never point at nothing` still holds.
+- **Already covered:** If `AGENTS.md` already contains equivalent recurring-work suggestion guidance, report it as already covered and leave all files unchanged.
+- **Conflicts:** If local rules in `AGENTS.md` conflict with the snippet (such as rules forbidding proactive suggestions or restricting edits), surface the conflict explicitly and never overwrite or silently merge over local rules.
+- **Minimal preview and preservation:** When missing and conflict-free, show a minimal preview containing only the proposed addition and ask for explicit confirmation before writing. Preserve all existing hand-written instructions verbatim.
+- **Decline:** If the user declines, leave `AGENTS.md` and all other files unchanged.
+- **Missing `AGENTS.md`:** If the user opts in when `AGENTS.md` does not exist, preview creating `AGENTS.md` (with the opted-in snippet) and the `CLAUDE.md` symlink under the entry-point rules above.
 
 ## The tree and its budgets
 

@@ -94,6 +94,56 @@ Optional settings in `.dev-flow/config.json` (per-repo, gitignored, per-machine 
 
 ## Shared role routing
 
+### Layered preferences
+
+When global preferences or advanced project settings are present, resolve
+the active role from the trusted plugin installation. Use the existing
+legacy rules below unchanged for a legacy-only project without a global
+file. Stop if advanced resolution needs Python 3 or a file that is
+unavailable. Never approximate the result in the prompt.
+
+```sh
+python3 "$plugin/scripts/config-resolver.py" resolve --repo "$repo" --host antigravity --role reviewer --step main_review
+```
+
+Use `codex`, `claude` or `antigravity` for the active host. Pair
+`implementer` with `execute`, `tester` with `test`, and `reviewer` with
+the current review step. For confirmation of the standalone reviewer
+default use `--role reviewer --step reviewer`. This lookup skips groups
+and must never select a review dispatch. Use `--explain` at confirmation for requests and
+shadowed sources. Reserve `show` for explicit inspection. A candidate
+does not authorize a dispatch. Keep full settings out of worker briefs.
+
+Read `.dev-flow/config.json` first. Project `inherit_global: false` skips
+global access. Otherwise use `$XDG_CONFIG_HOME/dev-flow/config.json` when
+the base is absolute, or `~/.config/dev-flow/config.json`. The resolver
+requires directory-relative opens and no-follow support. Use a regular
+file and a real `.dev-flow` or `dev-flow` directory under the selected
+base. Symlinks at either level and special files block resolution. Keep branch
+names, adapter executables and permissions project-local. Never store
+credentials in preferences.
+
+1. In each layer map legacy `codex_reviewers` and `reviewers` to the
+   corresponding Codex and Claude host groups. Reject conflicting active
+   definitions. Legacy Codex group members remain literal model IDs.
+2. Overlay project fields on matching global fields. Replace a step's
+   whole list. Host specificity takes priority across layers.
+3. Select `hosts.<host>.reviewers` for this step, then `shared_reviewers`,
+   then the applicable saved run selection, then `hosts.<host>.roles`,
+   shared `roles` requests and legacy host defaults. Use `--saved` when
+   reusing a saved choice. A winning group returns all members. A
+   `saved` result delegates to the saved record, never an empty vote.
+4. Expand an explicit `alias:fast` once from `hosts.<host>.models.fast`
+   or `models.fast`. Values are complete routes. A legacy bare ID stays
+   literal. Reject missing aliases, chains and duplicate resolved routes.
+   Apply the host capability check to every winner before dispatch.
+
+For example, a global `models.fast` of `codex:vendor/model:tag` can serve
+both implementation and testing. An Antigravity override of `native:flash`
+selects a tier only on that host. Never treat it as an exact ID.
+
+### Legacy shared requests
+
 A role opts in only through its literal `codex:` prefix. Split the value at the first colon only. The request is the remaining text verbatim. Keep slashes and later colons intact; `vendor/model:tag` remains unchanged, and `codex:vendor/model:tag` requests it exactly. Reject an empty, blank, or edge-whitespace ID before dispatch. Do not trim, normalize, translate, or guess an alias. A value without the literal prefix keeps legacy handling for that role, including `inline`, `session`, `claude:<name>`, supported explicit CLI choices, and configured custom adapters. On Codex, unprefixed reviewer lanes remain ignored, including `cli:codex/<model>`; only a literal `codex:<model>` request opts that reviewer into shared routing.
 
 Select the active host first, then resolve each role independently in this order:
@@ -128,12 +178,108 @@ Each host declares its shared-routing capability. A declaration records the exec
 | `Codex App` | Native isolated subagent tool | implementer, tester, reviewer | native subagent | Pass the exact requested ID as the native `model` string; a differing ID requires verified mapping evidence from the host or an explicit user choice | Fresh isolated context (`fork_turns: "none"` where exposed) with independent reviewer context | Implementer and tester `workspace-write`; reviewer `read-only`; tool allowlist or schema restrictions remain authoritative |
 | `Codex CLI` | Native isolated subagent tool | implementer, tester, reviewer | native subagent | Pass the exact requested ID as the native `model` string; a differing ID requires verified mapping evidence from the host or an explicit user choice | Fresh isolated context (`fork_turns: "none"` where exposed) with independent reviewer context | Implementer and tester `workspace-write`; reviewer `read-only`; tool allowlist or schema restrictions remain authoritative |
 | `Claude Code` | Built-in Codex CLI driver (`codex exec --model <id>`) | implementer, tester, reviewer | thin-driver built-in Codex CLI | Pass the exact requested ID as one literal CLI argument; a differing ID requires verified mapping evidence from the host or an explicit user choice | Isolated one-shot driver and external reviewer context | Implementer and tester `workspace-write`; reviewer `read-only`; verify Bash availability, Codex authentication, sandbox support, and enforced restrictions |
+| `Antigravity App` | Verify `invoke_subagent` or an explicitly chosen driver in the App | implementer, tester, reviewer subject to live checks | native or explicit external | Verify tier or exact ID in this App session | New child for each gate member | Bounded workspace for builds and tests, enforced read-only for review |
+| `Antigravity CLI` | Verify `invoke_subagent` or an explicitly chosen driver in the CLI | implementer, tester, reviewer subject to live checks | native or explicit external | Verify tier or exact ID in CLI events | Fresh child, independent brief | Bounded workspace for builds and tests, enforced read-only for review |
 
 Treat this table as a declaration, not proof of current availability. Require a live capability check before every dispatch and retry: the tool must exist, the role must be supported, the exact ID must be accepted or its verified mapping must match, and the required isolation and permissions must be available. An enforced allowlist or schema remains authoritative; an example options list does not exclude a model. If the host uses a different ID, stop unless a verified mapping with source evidence or an explicit user choice resolves it.
 
 A future host must add a declaration with the same fields: tool, roles, mode, supported IDs or verified mapping evidence, isolation, and permissions. Keep its shared routing blocked until the live check verifies every selected role. No eligible route, ambiguity, mismatch, missing capability, or rejected mapping blocks before dispatch. Report the role, requested ID, missing capability or original rejection, and correction. Never change provider, mode, or model silently.
 
+## Antigravity dispatch
+
+Use this contract on both surfaces, including standalone calls. The table
+lists requirements. Check each surface independently. Start with
+[Layered preferences](#layered-preferences) and [Saved role records](#saved-role-records).
+Do not apply another host's defaults. Preserve ordinary config-only
+review gates, risk triggers and the eleven-step lifecycle.
+
+1. Ask for missing choices at the existing role confirmation. For native
+   sessions use a fresh child with the confirmed inherited selection, a
+   requested `native:inherit`, `native:flash` or `native:pro` tier, or an
+   exact `antigravity:<exact-model>` pin (for example,
+   `antigravity:Gemini Neon (High)`). Use only tiers or exact model names
+   the active `invoke_subagent` `Model` schema enum actually supports.
+   Never translate a pinned model into a tier or substitute another model.
+   Record the observed model separately from a tier. Reject mismatches or
+   schema exclusions (`BLOCKED`). For any other exact request require
+   verified pinning or a mapping accepted under Host capabilities before
+   dispatch.
+2. Check the actual tool schema, permissions, context and all resolved
+   identities before the first member of a batch. Reject duplicate
+   effective routes after mapping. Repeat live checks for each invocation
+   and retry. Send only the bounded brief. A reviewer must have a fresh
+   conversation and enforced read-only access across every tool including
+   shell, editor, MCP and delegated tools. A role name, plan mode,
+   unchanged files or refusal by the model cannot prove read-only access.
+   A fresh Tester needs a verified workspace write boundary. Do not reuse
+   implementer context for either role.
+3. For native delegation use `invoke_subagent` only with the verified
+   role, workspace and selection. Bind the returned handle to the task
+   and wait for that child's actual completed output. Parent success or
+   an acknowledgement alone is insufficient. Reuse a handle only for
+   confirmed shared implementation when continuity is verified. Inline
+   applies only to explicitly selected implementation.
+4. For an explicit external request, verify terminal access, credentials,
+   isolation and permission to transmit the selected inputs. Use the
+   existing built-in Codex driver for a verified `codex:<id>` or
+   `cli:codex/<id>` request, passing the ID as one literal argument. For
+   a selected custom CLI, read [the adapter contract](custom-cli-adapters.md#custom-cli-dispatch)
+   before any identity or permission check. Do not launch unsupported
+   drivers. Never infer authorization from a route.
+5. Bind every review result to the frozen inputs and member index.
+   The coordinator saves each read-only reviewer's complete final output
+   verbatim before validating the group. For unavailable capability,
+   rejection, missing evidence or incomplete output, stop at the current
+   gate with the role, requested ID or tier, original reason and corrective
+   action. Preserve state and valid evidence. Use no replacement member,
+   provider, model, mode or fallback vote.
+
 ## Saved role records
+
+### Preserve choices across configuration changes
+
+For a legacy project, compare the project-only selection with the inherited
+selection before the first affected dispatch. Include early config-only
+reviews. If they differ, show both routes and sources and stop until the
+user chooses inheritance or preservation. Preserve by using project-only
+rules. Record that decision for the run, scoped to the affected sources.
+Never silently migrate settings or write role records for config-only
+reviews. Recheck if those inputs change.
+
+Use `resolve --saved` for confirmed roles on resume, retry and repair.
+Validate saved records first. Resolve a current step group before a
+saved choice, but never expand a changed alias to replace a saved role.
+For an unrecorded legacy role, use the same group-only lookup. Without
+a group, apply the original host rules with the original project settings
+and run selections. Ignore newly introduced alias and host defaults.
+Missing both record fields is legacy. An incomplete listed record is an
+error. Stop without altering the run on incompatible host or mode.
+
+Write the expanded route on each Roles line, never an `alias:` reference.
+On Antigravity only, `native:<tier>` (`inherit`, `flash` or `pro`) and
+`antigravity:<exact-model>` (a non-empty, stripped, printable exact model
+name) are valid for all three roles when a matching saved record is present.
+For example, store `- Tester: native:flash` for an approved `alias:fast`
+that expands to that tier, or `- Reviewer: antigravity:Gemini Neon (High)`
+for a pinned model. Keep `Request: alias:fast`, `Mode: native`,
+`Resolved ID: _(tier: flash)_` and the expansion and sources in Mapping
+evidence for a tier; for `antigravity:<exact-model>`, store `Mode: native`
+and `Resolved ID: <exact-model>` (the exact pinned ID, never a tier marker).
+For a direct tier or pinned-model request keep the literal route in Request.
+Reject a missing or inconsistent record, unsupported tier or model, or
+incompatible host before dispatch. Never derive a replacement from current
+aliases.
+
+Record every confirmed layered role, including overrides, using the five
+fields below. Keep the original request and put alias evidence (expanded
+route, selected source and alias source) in Mapping evidence alongside
+any required mapping proof. Preserve the exact ID when pinned. For a
+native tier use a tier marker such as `_(tier: flash)_` with its host
+and native mode. A tier never proves an exact ID. Store no credentials.
+
+Compare a running batch's pinned inputs, routes and ordered membership
+before recovery. Stop a changed batch and show the difference. After
+confirmation rerun the complete group in a fresh round. Never mix reports.
 
 At Step 5 confirmation, show each role's requested value and resolved tool, active host, host mode, resolved ID or applicable marker, every overridden default, applicable per-step reviewer groups, and Implementer context. Allow independent changes to the requested roles, models, and context in one confirmation. Resolve the confirmed choices through **Shared role routing** and **Host capabilities**; do not add another confirmation for each role or step group.
 
@@ -141,7 +287,7 @@ Save the confirmed choices in two state fields together with the Roles block and
 
 - The list names exact lowercase roles (`implementer`, `tester`, `reviewer`), once each.
 - Each record uses one line per listed role: `- **<role>:** Host: <host>; Request: <confirmed selection>; Mode: <resolved host mode>; Resolved ID: <exact ID or marker>; Mapping evidence: <evidence or _(none)_>`.
-- `Host` is the active host label from **Host capabilities**. `Request` is the confirmed role selection verbatim. `Mode` is the resolved host execution mode. `Resolved ID` is the exact executed model ID, or `_(session default)_` only when the mode uses the session default. Any mode that pins a model requires an exact nonblank ID. For an inline record, use `_(not used — inline)_` and set **Implementer context** to `not-used`. Keep `_(not used — cli)_` in the Codex implementer or tester model field when an explicit CLI route leaves that native setting unused. `Mapping evidence` records the verified source evidence or explicit user mapping choice when the resolved ID differs from a requested shared ID; otherwise use `_(none)_`.
+- `Host` is the active host label from **Host capabilities**. `Request` is the confirmed role selection verbatim. `Mode` is the resolved host execution mode. `Resolved ID` is the exact executed model ID, or `_(session default)_` only when the mode uses the session default. For a native tier, record the tier marker described above in `Resolved ID`. Any mode that pins a model requires an exact nonblank ID. For an inline record, use `_(not used — inline)_` and set **Implementer context** to `not-used`. Keep `_(not used — cli)_` in the Codex implementer or tester model field when an explicit CLI route leaves that native setting unused. `Mapping evidence` records the verified source evidence or explicit user mapping choice when the resolved ID differs from a requested shared ID. Include alias evidence even when the ID matches. Use `_(none)_` only when neither alias nor mapping evidence applies.
 - Keep the Roles block, Codex implementer model, Codex tester model, and Implementer context fields consistent with the records. Preserve the existing session-default and unused markers where those fields apply. An inline override stays inline across later config edits; a newly added shared default cannot replace it.
 
 Validate the list and records before every dispatch, retry, and repair. If neither field is present, use legacy rules for every role. If either field is present, require exact agreement between the list and records. Block records inconsistent with the Roles block or existing model/context fields, as well as missing, extra, duplicate, or orphan entries, including records without a list; a listed role with no record; a record missing any of the five fields; a role outside `implementer`, `tester`, or `reviewer`; or a pinned mode without an exact ID. A missing listed reviewer record must block before dispatch, even if config provides a new default. Preserve the saved choices on every block and do not rewrite them.

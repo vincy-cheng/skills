@@ -17,10 +17,13 @@ fi
 skill_errs=$(python3 -B - <<'PY'
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
 path = Path("skills/new-feature/SKILL.md")
 try:
-    text = path.read_text()
+    text = read_skill(path)
 except FileNotFoundError:
     print("skill-missing")
 except OSError as error:
@@ -108,12 +111,12 @@ gate23_errs=$(python3 -B - <<'PY'
 import re
 import sys
 sys.path.insert(0, "tests/lib")
-from sections import section
+from sections import read_skill, section
 from pathlib import Path
 
 for rel in ("skills/execute-tasks/SKILL.md", "skills/test/SKILL.md", "skills/review/SKILL.md"):
     try:
-        text = Path(rel).read_text()
+        text = read_skill(Path(rel))
     except FileNotFoundError:
         print(f"{rel}:missing")
         continue
@@ -127,7 +130,7 @@ for rel in ("skills/execute-tasks/SKILL.md", "skills/test/SKILL.md", "skills/rev
 
 nf_path = Path("skills/new-feature/SKILL.md")
 try:
-    nf = nf_path.read_text()
+    nf = read_skill(nf_path)
 except FileNotFoundError:
     print("skills/new-feature/SKILL.md:missing")
 else:
@@ -170,7 +173,7 @@ gate24_errs=$(python3 -B - <<'PY'
 import re
 import sys
 sys.path.insert(0, "tests/lib")
-from sections import section
+from sections import read_skill, section
 from pathlib import Path
 
 try:
@@ -185,7 +188,7 @@ else:
         print("plan:no-unmarked-not-low-rule")
 
 try:
-    nf = Path("skills/new-feature/SKILL.md").read_text()
+    nf = read_skill(Path("skills/new-feature/SKILL.md"))
 except FileNotFoundError:
     print("skills/new-feature/SKILL.md:missing")
 else:
@@ -202,7 +205,7 @@ else:
         print("new-feature:state-template-missing-risk-fields")
 
 try:
-    rv = Path("skills/review/SKILL.md").read_text()
+    rv = read_skill(Path("skills/review/SKILL.md"))
 except FileNotFoundError:
     print("skills/review/SKILL.md:missing")
 else:
@@ -222,6 +225,91 @@ else:
 PY
 )
 if [ -z "$gate24_errs" ]; then ok "risk-tiered review structurally present (plan Risk line + step-7 recheck + focused reviewer)"; else bad "risk-tier concept missing:$gate24_errs"; fi
+
+# Acceptance preflight rules connect plan evidence, approval, issues, and TDD.
+acceptance_preflight_errs=$(python3 -B - <<'PY'
+import re
+from pathlib import Path
+
+try:
+    plan = Path("skills/plan/SKILL.md").read_text()
+    tdd = Path("skills/tdd/SKILL.md").read_text()
+except FileNotFoundError as error:
+    print(f"acceptance preflight:missing-{error.filename}")
+else:
+    plan_item2_match = re.search(
+        r"^2\. \*\*Global Constraints\*\*.*?(?=^3\. |\Z)", plan, re.M | re.S
+    )
+    plan_issue_row_match = re.search(r"^\| Issue draft \|[^\n]*", plan, re.M)
+    tdd_red_match = re.search(r"\*\*Verify RED\.\*\*.*?(?=\*\*GREEN)", tdd, re.S)
+    plan_item2 = plan_item2_match.group(0) if plan_item2_match else ""
+    plan_issue_row = plan_issue_row_match.group(0) if plan_issue_row_match else ""
+    tdd_red = tdd_red_match.group(0) if tdd_red_match else ""
+
+    def require(label, pattern, text):
+        if not re.search(pattern, text, re.I | re.S):
+            print(f"acceptance preflight:{label}")
+
+    require("plan-item2-acceptance-preflight", r"\bacceptance preflight\b", plan_item2)
+    require("plan-item2-unconfirmed-environment", r"\bunconfirmed environment\b", plan_item2)
+    require("plan-item2-only", r"\bonly\b", plan_item2)
+    require("plan-item2-critical", r"\bcritical\b", plan_item2)
+    require(
+        "plan-item2-reuse-current-evidence",
+        r"\breuse\b.{0,80}\bcurrent evidence\b",
+        plan_item2,
+    )
+    require("plan-item2-no-rerun", r"(?:do not|never)\s+re-?run\b", plan_item2)
+    require("plan-item2-example-sign-in", r"\bsign in\b", plan_item2)
+    require("plan-item2-example-fixture", r"\bfixture\b", plan_item2)
+    require("plan-item2-example-browser", r"\bbrowser\b", plan_item2)
+    require(
+        "plan-item2-example-feature-absent",
+        r"\bfeature may be absent\b|\bstill be absent\b",
+        plan_item2,
+    )
+    require("plan-item2-record-setup", r"\bsetup\b", plan_item2)
+    require("plan-item2-record-entry-point", r"\bentry point\b", plan_item2)
+    require("plan-item2-record-observation", r"\bobservation\b", plan_item2)
+    require(
+        "plan-item2-record-expected-evidence", r"\bexpected evidence\b", plan_item2
+    )
+    require("plan-item2-record-blocker", r"\bblocker\b", plan_item2)
+    require(
+        "plan-item2-reuse-link",
+        r"(?:\blink\w*\b.{0,120}(?:\bverification skill\b|\btesting documentation\b)|(?:\bverification skill\b|\btesting documentation\b).{0,120}\blink\w*\b)",
+        plan_item2,
+    )
+    require(
+        "plan-item2-unverified-confirmation",
+        r"\bunverified acceptance path\b.{0,260}\bexplicit\s+user\s+confirmation\b.{0,80}\beach.{0,10}path\b.{0,80}\bbefore approval\b",
+        plan_item2,
+    )
+    require(
+        "plan-issue-unverified-path",
+        r"\bunverified acceptance path\b",
+        plan_issue_row,
+    )
+    require("plan-issue-blocker", r"\bblocker\b", plan_issue_row)
+    require(
+        "tdd-red-environment-never-red",
+        r"\benvironment failure\b.{0,40}\bnever counts as RED\b",
+        tdd_red,
+    )
+    require("tdd-red-blocker", r"\bblocker\b", tdd_red)
+    require("tdd-red-acceptance-preflight", r"\bacceptance preflight\b", tdd_red)
+    require(
+        "tdd-red-missing-local-test-fixture",
+        r"\bmissing local test fixture\b",
+        tdd_red,
+    )
+PY
+)
+if [ -z "$acceptance_preflight_errs" ]; then
+  ok "acceptance preflight rules are explicit in plan and TDD"
+else
+  bad "acceptance preflight contract missing:$acceptance_preflight_errs"
+fi
 
 # Specs own the agreed acceptance contract; plans trace requirements and evidence.
 spec_plan_errs=$(python3 -B - <<'PY'
@@ -246,9 +334,12 @@ PY
 build_docs_errs=$(python3 -B - <<'PY'
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
-workflow = Path("skills/new-feature/SKILL.md").read_text()
-execute = Path("skills/execute-tasks/SKILL.md").read_text()
+workflow = read_skill(Path("skills/new-feature/SKILL.md"))
+execute = read_skill(Path("skills/execute-tasks/SKILL.md"))
 steps = re.search(r"^## Step 5\b(.*?)(?=^## Step 6\b)", workflow, re.M | re.S)
 body = steps.group(1) if steps else ""
 if "known documentation" not in body or not re.search(r"dev-flow:doc-fix.{0,180}explicit in-flow context", body, re.I | re.S):
@@ -284,4 +375,173 @@ if $G -q 'within one subsystem' "$brainstorm" &&
   ok "approved outcomes and dependencies reach the current issue"
 else
   bad "missing split decision or outcome handoff"
+fi
+
+# TDD selects the check once, verifies real execution evidence, and automatically
+# reruns the same authorized check after every implementation attempt and repair.
+tdd_rerun_errs=$(run_embedded_python_guard <<'PY'
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
+
+tdd = read_skill(Path("skills/tdd/SKILL.md"))
+sections = {
+    "rerun": re.search(r"^## Check selection, permission, and reruns\n(.*?)(?=^## )", tdd, re.M | re.S),
+    "red": re.search(r"\*\*Verify RED\.\*\*(.*?)(?=^\*\*GREEN)", tdd, re.M | re.S),
+    "green": re.search(r"\*\*Verify GREEN\.\*\*(.*?)(?=^\*\*Next test)", tdd, re.M | re.S),
+}
+texts = {key: match.group(1) if match else "" for key, match in sections.items()}
+for key, text in texts.items():
+    if not text:
+        print(f"tdd-rerun:missing-{key}-section")
+
+selection = (
+    ("confirmed-command", "command already confirmed for the current behavior"),
+    ("confirmed-plan-check", "applicable confirmed plan acceptance check"),
+    ("project-verification-skill", "project verification skill"),
+    ("project-discovery", "project's tests, scripts, or documentation"),
+)
+positions = []
+for label, phrase in selection:
+    position = texts["rerun"].lower().find(phrase)
+    if position == -1:
+        print(f"tdd-rerun:selection-{label}-missing")
+    else:
+        positions.append(position)
+if len(positions) == len(selection) and positions != sorted(positions):
+    print("tdd-rerun:selection-order")
+for issue in ("#134", "#133"):
+    if issue in texts["rerun"]:
+        print(f"tdd-rerun:selection-issue-coupling:{issue}")
+
+requirements = {
+    "rerun": (
+        ("ask-only-when-unresolved", "ask only when the selection remains unresolved"),
+        ("confirm-target-coverage", "Confirm the chosen check targets the test"),
+        ("preserve-plan-checks", "preserve other plan-required checks"),
+        ("permission-direct-and-indirect", "direct command and every indirect command or script"),
+        ("permission-isolated-data", "isolated test data operations inside the authorized scope"),
+        ("permission-ask-outside-scope", "Ask before data changes outside the authorized scope"),
+        ("permission-generation-validation-read-only", "Authorized, read-only validation checks may run during skill generation"),
+        ("permission-generation-writes-after-confirmation", "Do not write generated skill files before explicit confirmation"),
+        ("permission-revalidate-change", "revalidate the mapping and permissions"),
+        ("permission-stop-unsafe", "stop and report the blocker"),
+    ),
+    "red": (
+        ("expected-assertion-failure", "expected behavioral assertion"),
+        ("unexpected-pass-investigate", "Passes immediately or unexpectedly? Investigate"),
+        ("unexpected-pass-no-manufacture", "If the expected behavior is already satisfied, do not change code or tests to manufacture RED"),
+        ("zero-exit-not-proof", "Skipped, unmatched, or not executed tests cannot establish RED or GREEN"),
+        ("blocked-environment-data-permission", "unavailable environment or environment fixture, data, or permission is BLOCKED"),
+        ("changed-test-identity-new-red", "establish a fresh RED with the replacement test"),
+    ),
+    "green": (
+        ("every-implementation-attempt", "After every implementation attempt, including an edit to a single file, automatically rerun the same test"),
+        ("every-repair", "After every repair, including a failed repair, automatically rerun the same test"),
+        ("automatic-until-success-or-stop", "Repeat automatically until the test passes or an existing stop condition blocks progress"),
+        ("failure-returns-to-repair", "Fix the cause and repair the implementation"),
+        ("reuse-unchanged", "reuse the command without discovery or asking again"),
+        ("requires-real-pass", "Mark GREEN only when the target test actually ran and passed"),
+    ),
+}
+for section_name, checks in requirements.items():
+    for label, phrase in checks:
+        if phrase.lower() not in texts[section_name].lower():
+            print(f"tdd-rerun:{section_name}-{label}-missing")
+
+PY
+)
+if printf '%s' "$tdd_rerun_errs" | $G -q -E "Traceback|py-guard-crashed|could not run"; then
+  bad "TDD rerun contract check crashed:$tdd_rerun_errs"
+elif [ -z "$tdd_rerun_errs" ]; then
+  ok "TDD selects an authorized check and automatically reruns it with real evidence"
+else
+  bad "TDD rerun contract missing:$tdd_rerun_errs"
+fi
+
+# TDD reports ordered, redacted attempts; in-flow state keeps history, while
+# standalone reports in chat and preserves the independent verification gates.
+tdd_reporting_errs=$(run_embedded_python_guard <<'PY'
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
+
+tdd = read_skill(Path("skills/tdd/SKILL.md"))
+execute = read_skill(Path("skills/execute-tasks/SKILL.md"))
+workflow = read_skill(Path("skills/new-feature/SKILL.md"))
+
+def body(text, heading):
+    match = re.search(rf"^{heading}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    return match.group(1) if match else ""
+
+checks = {
+    "reporting": (
+        body(tdd, r"## Reporting the loop"),
+        (
+            r"selected command and its source once.*each attempt against it in sequence.*key assertion or failure reason.*discovery and rerun counts",
+            r"`PASS`.*`FAIL`.*`NOT RUN`.*separate `BLOCKED`.*`FAIL \(expected RED\)`",
+            r"never replaces the expected RED or earlier failures",
+            r"redact sensitive values in all chat, including follow-up replies, reports, and stored evidence",
+            r"report in chat by default.*local report only when the user asks",
+            r"verification skill never stores execution history",
+            r"full test suite and every project-required check.*including lint where the project requires it.*existing pure documentation or other no-test exemptions",
+        ),
+    ),
+    "state": (
+        body(execute, r"## Shared: state-file updates \(both modes\)"),
+        (
+            r"command and its source once.*each attempt references them",
+            r"`PASS`.*`FAIL`.*`NOT RUN`.*`BLOCKED`",
+            r"`FAIL \(expected RED\)`.*never overwrites earlier failures or `FAIL \(expected RED\)`",
+            r"does not count toward the local implementer's two repair rounds",
+            r"redact sensitive command and output values in all chat, including follow-up replies, reports, and stored evidence",
+        ),
+    ),
+    "inline": (
+        body(execute, r"## Inline mode — per-task loop"),
+        (
+            r"existing pure documentation or other no-test exemptions.*never invent a test",
+            r"follow `dev-flow:tdd`'s \*\*Verify RED\*\* for failures, unexpected passes, and blockers",
+            r"After each related implementation or repair, automatically rerun the same authorized test and append",
+            r"use the automatic rerun result.*without running the test again",
+            r"keep earlier failures in the history",
+        ),
+    ),
+    "step5": (
+        body(workflow, r"## Step 5 — Execute tasks \(TDD\)"),
+        (
+            r"ordered verification history",
+            r"command and source once.*each attempt references them",
+            r"`PASS`.*`FAIL`.*`NOT RUN`.*separate `BLOCKED`.*`FAIL \(expected RED\)`",
+            r"latest PASS never overwrites earlier failures or the expected RED",
+            r"expected RED does not count toward",
+            r"preserve existing authorized test exemptions.*pure documentation or other no-test work",
+            r"redact sensitive values in all chat, including follow-up replies, reports, and stored evidence",
+            r"required Step 5 check must be `PASS` before handing off to the independent Step 6 full suite, lint",
+            r"automatic rerun result is the GREEN evidence.*do not invoke the test again",
+        ),
+    ),
+}
+for name, (text, patterns) in checks.items():
+    if not text:
+        print(f"tdd-reporting:missing-{name}-section")
+        continue
+    for index, pattern in enumerate(patterns, 1):
+        if not re.search(pattern, text, re.I | re.S):
+            print(f"tdd-reporting:{name}-rule-{index}-missing")
+
+PY
+)
+if printf '%s' "$tdd_reporting_errs" | $G -q -E "Traceback|py-guard-crashed|could not run"; then
+  bad "TDD reporting contract check crashed:$tdd_reporting_errs"
+elif [ -z "$tdd_reporting_errs" ]; then
+  ok "TDD reporting keeps ordered redacted attempts and independent verification gates"
+else
+  bad "TDD reporting contract missing:$tdd_reporting_errs"
 fi

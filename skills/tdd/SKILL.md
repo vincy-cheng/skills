@@ -9,6 +9,8 @@ description: Use when implementing any feature or bugfix test-first, before writ
 
 Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
+Only when work appears repeated, consult [recurring work](../../references/recurring-work.md) at delivery of the user's requested outcome. Only the user-facing skill may suggest once, subject to its output contract. Skip nested calls, subagents, internal steps, confirmation prompts and resume events.
+
 Write the test first. Watch it fail. Write minimal code to pass.
 
 **Core principle:** If you didn't watch the test fail, you don't know if it tests the right thing.
@@ -41,18 +43,33 @@ A **seam** is the public boundary you test at: the interface where you observe b
 
 **Expected values come from an independent source of truth**: a known-good literal, a worked example, the spec. Never recompute the expected value the way the code does — a test that passes by construction can never disagree with the code.
 
+## Check selection, permission, and reruns
+
+Select the smallest check that actually runs the target test, in this order: the command already confirmed for the current behavior; an applicable confirmed plan acceptance check; the project verification skill; then the project's tests, scripts, or documentation. Confirm the chosen check targets the test, preserve other plan-required checks, and ask only when the selection remains unresolved.
+
+Before running it, check authorization for the direct command and every indirect command or script it invokes. Authorized, read-only validation checks may run during skill generation. Do not write generated skill files before explicit confirmation; when generating a verification skill, keep validation read-only. Authorized tests may rerun automatically, including isolated test data operations inside the authorized scope. Ask before data changes outside the authorized scope. When a script, configuration, test selection, or dependency changes, revalidate the mapping and permissions. If the command cannot be run safely, stop and report the blocker rather than rerunning it.
+
+## Reporting the loop
+
+Report the selected command and its source once, then record each attempt against it in sequence with the result, the key assertion or failure reason, and discovery and rerun counts. Use `PASS`, `FAIL`, and `NOT RUN`, add a separate `BLOCKED` reason for environment, data, or permission gaps, and label expected TDD red `FAIL (expected RED)`. A later PASS never replaces the expected RED or earlier failures in the report. Redact sensitive values in all chat, including follow-up replies, reports, and stored evidence, and redact every reported command and output before showing or storing it.
+
+In-flow, return the ordered attempts to the coordinator for the existing run state. Standalone, report in chat by default and write a local report only when the user asks for one. A generated verification skill never stores execution history. Before claiming standalone completion, run the full test suite and every project-required check, including lint where the project requires it; use the existing pure documentation or other no-test exemptions without inventing a test.
+
 ## The loop
 
 **RED — write the failing test.** One behavior, clear name that reads like a specification ("user can checkout with valid cart"), real code — mocks only when unavoidable. Before mocking a dependency, understand its real behavior — a mock of something you haven't read can make the test lie.
 
 **Verify RED.** Run the test. Mandatory, never skip:
-- It must **fail** (not error) — for the right reason: the feature is missing, not a typo.
-- Errors instead (import typo, missing fixture)? Fix the error, re-run until it fails correctly.
-- Passes immediately? You're testing existing behavior or the test is wrong. Fix the test before implementing.
+- The target test must **fail** on its expected behavioral assertion for the right reason: the feature is missing, not a typo.
+- Errors instead (import typo, missing local test fixture)? Fix the error, re-run until it fails correctly.
+- An unavailable environment or environment fixture, data, or permission is BLOCKED, not RED. An environment failure never counts as RED. When working from a plan, report it against the plan's acceptance preflight blocker record instead of editing the plan. In subagent mode, the implementer returns it through its task report; the coordinator records it. In inline or standalone mode, record it directly.
+- Passes immediately or unexpectedly? Investigate before changing the implementation. You're testing existing behavior or the test is wrong. If the expected behavior is already satisfied, do not change code or tests to manufacture RED.
+- Skipped, unmatched, or not executed tests cannot establish RED or GREEN, even when the command exits zero. Require evidence that the target test ran and its assertion produced the expected result.
+- If expected behavior or test identity changes, establish a fresh RED with the replacement test before further implementation.
 
 **GREEN — minimal code.** The simplest code that passes the test. Don't add behavior the test doesn't require (YAGNI). Keep it clean as you write: small single-purpose functions, descriptive names, no magic numbers, manage errors where failure is expected.
 
-**Verify GREEN.** Run the test. It passes, no other test broke, output pristine (no errors, warnings). Fails? Fix the code, not the test.
+**Verify GREEN.** After every implementation attempt, including an edit to a single file, automatically rerun the same test. After every repair, including a failed repair, automatically rerun the same test. When the test and mapping are unchanged, reuse the command without discovery or asking again. If the test still fails, fix the cause and repair the implementation. Repeat automatically until the test passes or an existing stop condition blocks progress. Mark GREEN only when the target test actually ran and passed with no errors or warnings, and the selected check succeeded. Fix the code, not the test.
 
 **Next test.** One test → one implementation → repeat. Each test is a tracer bullet responding to what the last cycle taught you.
 
@@ -105,7 +122,7 @@ Reproduce the bug with a failing test first. Watch it fail, fix the code, watch 
 
 ## dev-flow integration
 
-**Standalone mode:** any repo, no state file needed — apply the loop to the task at hand. Before claiming done: every test written first and watched failing; full suite green; output pristine. (In dev-flow, the step 6 test gate runs this check — standalone, you run it yourself.)
+**Standalone mode:** any repo, no state file needed — apply the loop to the task at hand. Follow the reporting rules above. Before claiming done: every behavior test written first and watched failing; full suite and every project-required check green; output pristine. Use the existing pure documentation or other no-test exemptions instead of forcing RED. Environment, data, or permission gaps remain BLOCKED and are never reported as passed. Standalone runs these checks itself; in-flow, the independent step 6 test gate runs the full suite and lint.
 
 **In-flow mode:** `dev-flow:execute-tasks` (step 5) invokes this skill per task, in both its modes — inline runs the loop directly; subagent dispatches implementers who follow it. In-flow rules:
 

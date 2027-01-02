@@ -4,7 +4,7 @@ description: Prepare this repo for dev-flow in one pass — gitignore for the st
 
 # Bootstrap this repo
 
-This file is a **thin wrapper** — it carries no workflow content and is not the single source. The single source of truth for the bootstrap flow (precheck, the five components, the closing-checklist format, error handling, the never-commit policy) is:
+This file is a **thin wrapper** — it carries no workflow content and is not the single source. The single source of truth for the bootstrap flow (precheck, the six components, the closing-checklist format, error handling, the never-commit policy) is:
 
 **`skills/bootstrap/SKILL.md` (dev-flow plugin)** — read and follow it exactly.
 

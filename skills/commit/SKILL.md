@@ -9,6 +9,8 @@ description: Use whenever the user wants to commit staged or current changes ("c
 
 Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
+Only when work appears repeated, consult [recurring work](../../references/recurring-work.md) at delivery of the user's requested outcome. Only the user-facing skill may suggest once, subject to its output contract. Skip nested calls, subagents, internal steps, confirmation prompts and resume events.
+
 Stage the right files, write a Conventional Commits message from the diff, commit. **No AI attribution, ever.**
 
 ## Iron rule — no AI attribution

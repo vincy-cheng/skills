@@ -7,8 +7,11 @@
 checkpoint_errs=$(python3 -B - <<'PY'
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
-nf = Path("skills/new-feature/SKILL.md").read_text()
+nf = read_skill(Path("skills/new-feature/SKILL.md"))
 plan = Path("skills/plan/SKILL.md").read_text()
 resume = re.search(r"^## Resume\b(.*?)(?=^## Step 1\b)", nf, re.M | re.S)
 step2 = re.search(r"^## Step 2\b(.*?)(?=^## Step 3\b)", nf, re.M | re.S)
@@ -91,10 +94,13 @@ import re
 import sys
 sys.path.insert(0, "tests/lib")
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
 nf_path = Path("skills/new-feature/SKILL.md")
 try:
-    nf = nf_path.read_text()
+    nf = read_skill(nf_path)
 except FileNotFoundError:
     print("skills/new-feature/SKILL.md:missing")
 else:
@@ -115,7 +121,7 @@ else:
 for rel in ("skills/create-github-issue/SKILL.md", "skills/execute-tasks/SKILL.md",
             "skills/doc-fix/SKILL.md", "skills/test/SKILL.md"):
     try:
-        text = Path(rel).read_text()
+        text = read_skill(Path(rel))
     except FileNotFoundError:
         print(f"{rel}:missing")
         continue
@@ -130,12 +136,15 @@ if [ -z "$gate26_errs" ]; then ok "Status-since timing protocol present (gate ru
 acceptance_errs=$(python3 -B - <<'PY'
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
-new_feature = Path("skills/new-feature/SKILL.md").read_text()
+new_feature = read_skill(Path("skills/new-feature/SKILL.md"))
 brainstorm = Path("skills/brainstorm/SKILL.md").read_text()
 plan = Path("skills/plan/SKILL.md").read_text()
 test = Path("skills/test/SKILL.md").read_text()
-review = Path("skills/review/SKILL.md").read_text()
+review = read_skill(Path("skills/review/SKILL.md"))
 open_pr = Path("skills/open-pr/SKILL.md").read_text()
 closeout = Path("skills/new-feature/references/close-out.md").read_text()
 if not re.search(r"required user confirmation.{0,180}(?:missing|not obtained).{0,160}keep `merged`", closeout, re.I | re.S):
@@ -190,6 +199,9 @@ done
 # its contents into isolated subagent briefs.
 output_errs=$(python3 -B - <<'PY'
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 import re
 skills = ("bootstrap", "brainstorm", "commit", "create-github-issue", "doc-fix",
           "document-structure", "execute-tasks", "new-feature", "new-idea", "open-pr",
@@ -202,7 +214,7 @@ for skill in skills:
     if not path.is_file():
         print(f"{skill}:missing")
         continue
-    text = path.read_text()
+    text = read_skill(path)
     if "references/output-style.md" not in text or "load" not in text.lower():
         print(f"{skill}:no-shared-rule-load")
     section = re.search(r"## Output style\s+(.*?)(?=\n## |\Z)", text, re.S | re.I)
@@ -225,7 +237,7 @@ PLAN_SKILL="skills/plan/SKILL.md"
 $G -q '## Plan review pass' "$PLAN_SKILL" || pr_errs="$pr_errs plan:no-review-pass-section"
 $G -q 'roles.reviewer' "$PLAN_SKILL" || pr_errs="$pr_errs plan:no-reviewer-key"
 $G -q 'needs-rework' "$PLAN_SKILL" || pr_errs="$pr_errs plan:no-binary-verdict"
-NF_SKILL="skills/new-feature/SKILL.md"
+NF_SKILL="skills/new-feature/references/planning.md"
 $G -q 'Plan review pass' "$NF_SKILL" || pr_errs="$pr_errs new-feature:no-pass-note"
 CGI_SKILL="skills/create-github-issue/SKILL.md"
 $G -q 'Plan review pass' "$CGI_SKILL" || pr_errs="$pr_errs cgi:no-standalone-gate"
@@ -246,7 +258,7 @@ import re
 import sys
 from pathlib import Path
 sys.path.insert(0, "tests/lib")
-from sections import section
+from sections import read_skill, section
 
 routing = Path("references/model-routing.md").read_text()
 codex = section(routing, "Codex reviewer model")
@@ -293,13 +305,14 @@ paths = (
     ("review", "Model routing"),
 )
 for skill, heading in paths:
-    body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading)
+    body = section(read_skill(Path(f"skills/{skill}/SKILL.md")), heading)
     for marker in ("Codex", "codex_reviewer_model", "references/model-routing.md", "Codex reviewer model"):
         if marker not in body:
             print(f"{skill}:{heading}:missing-{marker}")
-review = Path("skills/review/SKILL.md").read_text()
-for heading in ("Dispatch the reviewer subagent", "Focused review"):
-    if "(#model-routing)" not in section(review, heading):
+review = read_skill(Path("skills/review/SKILL.md"))
+for heading, target in (("Dispatch the reviewer subagent", "(#model-routing)"),
+                        ("Focused review", "(../SKILL.md#model-routing)")):
+    if target not in section(review, heading):
         print(f"review:{heading}:missing-routing-link")
 for heading in ("Before starting", "Standalone mode"):
     body = section(review, heading)
@@ -308,7 +321,7 @@ for heading in ("Before starting", "Standalone mode"):
 plan_pass = section(Path("skills/plan/SKILL.md").read_text(), "Plan review pass")
 if not re.search(r"[Ss]tandalone.*Codex", plan_pass, re.S):
     print("plan:standalone-codex-resolution-missing")
-nf = Path("skills/new-feature/SKILL.md").read_text()
+nf = read_skill(Path("skills/new-feature/SKILL.md"))
 if "../review/SKILL.md#model-routing" not in section(nf, "Step 7"):
     print("new-feature:step7-codex-routing-missing")
 
@@ -333,9 +346,12 @@ PY
 plan_gate_errs=$(python3 -B - <<'PY'
 import sys
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
 issue = Path("skills/create-github-issue/SKILL.md").read_text()
-new_feature = Path("skills/new-feature/SKILL.md").read_text()
+new_feature = read_skill(Path("skills/new-feature/SKILL.md"))
 
 gate = issue.split("## Gate check", 1)[1].split("## Why a fixed structure", 1)[0]
 if "running inside dev-flow" not in gate or "read-gate" not in gate or "Plan review pass" not in gate:
@@ -378,7 +394,7 @@ from pathlib import Path
 import re
 import sys
 sys.path.insert(0, "tests/lib")
-from sections import section
+from sections import read_skill, section
 
 plan = Path("skills/plan/SKILL.md").read_text()
 task_rules = section(plan, "Task rules")
@@ -426,7 +442,7 @@ if not re.search(r"self-check", gate, re.I):
 if not re.search(r"independent", gate, re.I):
     print("issue:pass-independent-review-missing")
 
-new_feature = Path("skills/new-feature/SKILL.md").read_text()
+new_feature = read_skill(Path("skills/new-feature/SKILL.md"))
 step3 = section(new_feature, "Step 3 — Plan")
 for marker in ("size", "self-check", "independent"):
     if marker not in step3.lower():
@@ -447,7 +463,7 @@ for rel, key in (("skills/brainstorm/SKILL.md", "red_team"),
                  ("skills/plan/SKILL.md", "plan_review"),
                  ("skills/create-github-issue/SKILL.md", "plan_review"),
                  ("skills/new-feature/SKILL.md", "red_team")):
-    text = Path(rel).read_text()
+    text = read_skill(Path(rel))
     if key not in text:
         print(f"{rel}:{key}-route-missing")
     if route_pointer not in text:
@@ -476,7 +492,7 @@ for marker in ("requirement boundary", "decomposition feasibility"):
     if marker not in viability.lower():
         print(f"brainstorm:viability-{marker.replace(' ', '-')}-missing")
 
-review = Path("skills/review/SKILL.md").read_text()
+review = read_skill(Path("skills/review/SKILL.md"))
 focused = section(review, "Focused review")
 if "deep-scan" not in focused.lower() or not re.search(r"not.*redo|without.*redo", focused, re.I | re.S):
     print("review:focused-scope-contract-missing")
@@ -489,6 +505,9 @@ if [ -z "$size_errs" ]; then ok "plan size classification and conditional review
 # delegated modes remain explicit exceptions.
 verify_gate_errs=$(python3 -B - <<'PY'
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 import re
 
 def section(text, heading, next_heading=None):
@@ -496,7 +515,7 @@ def section(text, heading, next_heading=None):
     match = re.search(rf"^## {re.escape(heading)}(?=\s|$)(.*?){end}", text, re.M | re.S)
     return match.group(1) if match else ""
 
-orchestrator = Path("skills/new-feature/SKILL.md").read_text()
+orchestrator = read_skill(Path("skills/new-feature/SKILL.md"))
 step6 = section(orchestrator, "Step 6 — Test", "Step 7 — Review")
 step7 = section(orchestrator, "Step 7 — Review", "Step 8 — Documentation consistency checkpoint")
 if not re.search(r"Gate:.*`execute`\s*→\s*set `test` before invoking `dev-flow:test`", step6):
@@ -517,7 +536,7 @@ if not re.search(r"Step 6.{0,100}sets it before (?:invoking|calling) this skill"
 if "Step 10" not in test_gate or "`pr-review`" not in test_gate:
     print("test:step10-exception-lost")
 
-review_skill = Path("skills/review/SKILL.md").read_text()
+review_skill = read_skill(Path("skills/review/SKILL.md"))
 review_gate = section(review_skill, "Gate (dev-flow, step 7)", "Post-PR validation")
 if not re.search(r"ordinary Step 7 delegation.{0,150}requires live \*\*Goal status\*\* `review`", review_gate, re.I | re.S):
     print("review:ordinary-entry-does-not-require-live-review-status")
@@ -538,7 +557,7 @@ PY
 shared_consumer_identity_errs=$(run_embedded_python_guard <<'PY'
 import sys
 sys.path.insert(0, "tests/lib")
-from sections import section
+from sections import read_skill, section
 from pathlib import Path
 
 for skill, heading in (
@@ -548,13 +567,13 @@ for skill, heading in (
     ("review", "Focused review"),
     ("review", "Step 8 documentation-evidence supplement"),
 ):
-    body = section(Path(f"skills/{skill}/SKILL.md").read_text(), heading).lower()
+    body = section(read_skill(Path(f"skills/{skill}/SKILL.md")), heading).lower()
     label = f"{skill}:{heading.lower().replace(' ', '-')}"
     for marker in ("review batches", "fresh", "full", "identity", "never mix"):
         if marker not in body:
             print(f"{label}:missing-batch-boundary:{marker.replace(' ', '-')}")
 
-review = Path("skills/review/SKILL.md").read_text()
+review = read_skill(Path("skills/review/SKILL.md"))
 for heading in ("Post-PR validation", "Step 8 documentation-evidence supplement", "Focused review"):
     body = section(review, heading).lower()
     if "shared role routing" not in body:
@@ -565,7 +584,7 @@ for heading in ("Post-PR validation", "Step 8 documentation-evidence supplement"
         print(f"review:{heading.lower().replace(' ', '-')}:missing-fresh-context-rule")
 
 for rel in ("AGENTS.md", "docs/agents/ARCHITECTURE.md", "docs/agents/DEVOPS.md"):
-    text = Path(rel).read_text().lower()
+    text = read_skill(Path(rel)).lower()
     for marker in ("shared role routing", "host capabilities", "saved role records"):
         if marker not in text:
             print(f"{rel}:missing-shared-route-guidance:{marker.replace(' ', '-')}")

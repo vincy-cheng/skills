@@ -46,17 +46,39 @@ if [ -n "$lit_hits" ]; then
   bad "dev-flow/ path literal still present (unwrapped layout):"; printf '%s\n' "$lit_hits"
 else ok "no dev-flow/ path literals (unwrapped layout)"; fi
 
+if native_errs=$(python3 -B - <<'PY'
+import json
+from pathlib import Path
+
+def identity(host):
+    manifest = json.loads(Path(f".{host}-plugin/plugin.json").read_text())
+    return manifest["name"], manifest["version"]
+
+if identity("antigravity") != identity("claude") or identity("antigravity") != identity("codex"):
+    print("inconsistent plugin name or version")
+for entry in Path("skills").glob("*/SKILL.md"):
+    body = entry.read_bytes().partition(b"\n---\n")[2]
+    if not body or len(body) > 24000:
+        print(f"{entry}: missing or truncated skill body ({len(body)} bytes)")
+PY
+); then
+  [ -z "$native_errs" ] && ok "all three plugin identities match" || bad "$native_errs"
+else
+  bad "unreadable plugin identity"
+fi
+
 if custom_package_errs=$(python3 -B - <<'PY'
 from pathlib import Path
 import subprocess
 import sys
 
-for host in ("codex", "claude"):
+for host in ("codex", "claude", "antigravity"):
     manifest = Path(f".{host}-plugin/plugin.json").resolve()
     root = manifest.parent.parent
     helper = root / "scripts/custom-cli-adapter.py"
     if not all(path.is_file() for path in (
-        helper, root / "scripts/custom-cli-container-entry.py", root / "references/custom-cli-adapters.md",
+        manifest, helper, root / "scripts/config-resolver.py",
+        root / "scripts/custom-cli-container-entry.py", root / "references/custom-cli-adapters.md",
     )):
         print(f"{host}:missing-custom-adapter-resources")
         continue
@@ -66,7 +88,7 @@ for host in ("codex", "claude"):
         print(f"{host}:custom-adapter-entry-point-unavailable")
 PY
 ); then
-  [ -z "$custom_package_errs" ] && ok "both plugin roots expose the custom CLI helper" || bad "custom adapter packaging:$custom_package_errs"
+  [ -z "$custom_package_errs" ] && ok "all plugin roots expose routing resources" || bad "custom adapter packaging:$custom_package_errs"
 else
   bad "custom adapter packaging check could not run:$custom_package_errs"
 fi

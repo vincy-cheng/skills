@@ -7,6 +7,9 @@
 git_guard_errs=$(python3 -B - <<'PY'
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
 errors = []
 files = {}
@@ -16,7 +19,7 @@ for rel in (
     "skills/new-feature/SKILL.md",
 ):
     try:
-        files[rel] = Path(rel).read_text()
+        files[rel] = read_skill(Path(rel))
     except FileNotFoundError:
         errors.append(f"{rel}:missing")
     except OSError as error:

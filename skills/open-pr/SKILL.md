@@ -9,6 +9,8 @@ description: Use to open a pull request for a feat or fix branch — dev-flow st
 
 Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
+Only when work appears repeated, consult [recurring work](../../references/recurring-work.md) at delivery of the user's requested outcome. Only the user-facing skill may suggest once, subject to its output contract. Skip nested calls, subagents, internal steps, confirmation prompts and resume events.
+
 Step 9 of dev-flow. The branch's work is tested (step 6), reviewed (step 7), and has passed Step 8's documentation-consistency checkpoint — this skill opens or updates its reviewable PR. It never merges.
 
 ## Gate (dev-flow, step 9)

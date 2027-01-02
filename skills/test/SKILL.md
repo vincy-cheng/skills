@@ -11,6 +11,8 @@ Test evidence must demonstrate the agreed acceptance criteria, including example
 
 Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
+Only when work appears repeated, consult [recurring work](../../references/recurring-work.md) at delivery of the user's requested outcome. Only the user-facing skill may suggest once, subject to its output contract. Skip nested calls, subagents, internal steps, confirmation prompts and resume events.
+
 A pre-review test gate: is the suite green and are the tests honest? Step 6 is the only independent full-suite gate. Use the routing reference’s isolated-worker brief boundary. It does **not** review code — that's `dev-flow:review`. Runs against the branch's diff and the repo's test + lint commands.
 
 ## Gate (dev-flow, between step 5 and 7)
@@ -21,6 +23,7 @@ If running inside dev-flow (state file at `docs/features/.feature-states/<feat-n
 
 Dev-flow mode — read the state file's **Roles block** (the Tester line) before dispatching the tester:
 
+- On Antigravity only, accept `native:<tier>` or `antigravity:<exact-model>` with a matching [saved role record](../../references/model-routing.md#saved-role-records). Validate before dispatch and follow [Antigravity dispatch](../../references/model-routing.md#antigravity-dispatch).
 - Block has a Tester lane value (`session`, `claude:<name>`, `cli:<tool>/<model>`, `codex:<model>`) → dispatch on it per `## Model routing`.
 - A literal `codex:<model>` Tester request follows **Shared role routing**, **Host capabilities**, and **Saved role records** before dispatch.
 - Block missing, empty, or the Tester line absent → **stop; report "step 5's combined Roles ask was skipped"** — do not dispatch the tester, do not re-ask from this skill. Return to new-feature step 5 (the orchestrator asks and writes the picks, then re-invokes). A stop here is a visible gate failure, the same form as the Goal-status gate.
@@ -40,6 +43,11 @@ Standalone mode (no state file) → there is no step 6; ask the Tester lane your
 In dev-flow mode the orchestrator already asked the combined Roles ask at step 5 and wrote the picks to the state file's Roles block — read the Tester line and, on Codex, the saved **Codex tester model** per the [routing contract](../../references/model-routing.md#codex-tester-model); don't re-ask. A missing block or line is a skipped ask: stop and report it per `## Before starting` — never fill it in from here. For standalone selection, follow [Standalone mode](#standalone-mode).
 
 ## Dispatch the tester subagent
+
+Apply [layered preferences](../../references/model-routing.md#layered-preferences)
+before legacy defaults. On Antigravity App or CLI follow
+[Antigravity dispatch](../../references/model-routing.md#antigravity-dispatch).
+Require a fresh Tester with a bounded writable workspace.
 
 Spawn **one** fresh tester subagent on the Tester lane. Never run the gate inline — fresh eyes are the point; the author of the work biases its own test review.
 

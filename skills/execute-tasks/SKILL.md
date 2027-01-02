@@ -9,6 +9,8 @@ description: "Use to execute a dev-flow plan task by task. This is step 5 of the
 
 Before writing responses or human-readable files, load [`references/output-style.md`](../../references/output-style.md) from this skill's plugin root and pass its actual contents to each new isolated subagent or driver. Follow its reuse rules; specific output contracts take precedence.
 
+Only when work appears repeated, consult [recurring work](../../references/recurring-work.md) at delivery of the user's requested outcome. Only the user-facing skill may suggest once, subject to its output contract. Skip nested calls, subagents, internal steps, confirmation prompts and resume events.
+
 Run the plan's tasks one by one, with TDD. Commit per task. Keep the state file honest. All artifacts stay under `docs/features/`; no `.superpowers/` workspace.
 
 ## Gate (dev-flow step 5)
@@ -21,6 +23,7 @@ Then **verify the branch before any work**: the current branch (`git branch --sh
 
 Dev-flow mode — read the state file's **Roles block** (the Implementer line) before any task work:
 
+- On Antigravity only, accept `native:<tier>` or `antigravity:<exact-model>` with a matching [saved role record](../../references/model-routing.md#saved-role-records). Validate before dispatch and follow [Antigravity dispatch](../../references/model-routing.md#antigravity-dispatch).
 - Block has an Implementer lane value (`inline`, `session`, `claude:<name>`, `cli:<tool>/<model>`, `codex:<model>`) → dispatch per `## Model routing`.
 - A literal `codex:<model>` Implementer request follows **Shared role routing**, **Host capabilities**, and **Saved role records**, overriding a conflicting Implementer legacy default only.
 - Block missing, empty, or the Implementer line absent → **stop; report "step 5's combined Roles ask was skipped"** — do not do any task work, do not re-ask from this skill. Return to new-feature step 5 (the orchestrator asks and writes the picks, then re-invokes). A stop here is a visible gate failure, the same form as the Goal-status gate.
@@ -60,6 +63,11 @@ Example: "4 tasks, all in `new-feature.md` (one file, tightly coupled — each e
 
 ## Model routing
 
+Apply [layered preferences](../../references/model-routing.md#layered-preferences)
+before legacy defaults. On Antigravity App or CLI follow
+[Antigravity dispatch](../../references/model-routing.md#antigravity-dispatch).
+Keep inline explicit. Require a verified worker handle for shared follow-ups.
+
 Lane semantics, the `claude:<name>` resolution rule, availability checks, and the thin-driver flow live in `references/model-routing.md` — the single source; this skill does not re-derive them.
 
 Apply **[Shared role routing](../../references/model-routing.md#shared-role-routing)**, **[Host capabilities](../../references/model-routing.md#host-capabilities)**, and **[Saved role records](../../references/model-routing.md#saved-role-records)** before every dispatch and retry; block on failure without substitution.
@@ -79,7 +87,8 @@ The rest of this skill has a shared core (state-file updates, bounded recovery, 
 
 On every task start and complete, and every test run:
 - Flip the task's checkbox (`[ ]` → `[x]` on complete); bump **Updated**.
-- Refresh **Last verification** with the latest verified scope and result. Record the exact commands and `PASS/FAIL/NOT RUN` results. In dev-flow, record the task, integration, known documentation, and project-mandated checks run here, without implying the Step 6 lint or tester gate has run. In standalone mode, record the full suite + lint result. A green run clears any `⚠ test failing` annotation on that task.
+- Append each attempt to the existing state's ordered verification history before starting the next step. Record the command and its source once; each attempt references them and adds the result and key assertion or failure reason. Redact sensitive command and output values in all chat, including follow-up replies, reports, and stored evidence. Label results `PASS` for a real pass, `FAIL` for an executed failing check, and `NOT RUN` for a required check that did not run. Add the `BLOCKED` reason when an environment, data, or permission gap stops the loop. Mark expected TDD red as `FAIL (expected RED)`. A latest PASS never overwrites earlier failures or `FAIL (expected RED)`. The expected RED does not count toward the local implementer's two repair rounds; only failed checks after implementation do.
+- Refresh **Last verification** with the verified scope and its result without erasing the ordered history. In dev-flow, record the task, integration, known documentation, and project-mandated checks run here, without implying the Step 6 lint or tester gate has run. In standalone mode, record the full suite, full lint where the project requires it, and every other project-required check result. A green run clears any `⚠ test failing` annotation on that task.
 - If a task's test is currently red, annotate its line `— ⚠ test failing: <one-line reason>`; clear when green. Leave passing/pending un-annotated.
 - For inline execution, record execution mode/model provenance in the state's execution note; do not create a separate report subsystem.
 - **Bump the index file row** — update the feat's row in `docs/features/.feature-states/.state.md` with the new **Updated** timestamp and re-sort newest-first. Status stays `execute`; just keep the row's timestamp honest so the index's "current/last run" stays accurate during a long execute.
@@ -91,42 +100,16 @@ Never stage or commit `docs/features/` (state, spec, plan, briefs). Stage the ta
 For each unchecked task, in order. Use the smallest targeted RED/GREEN checks that prove the task’s behavior; keep task-completion checks and Step 6’s independent full test + lint gate separate.
 
 1. **Read the task** — its `**Files:**` block names what to create/modify and which test covers it.
-2. **RED** — write the failing test for the task's behavior. Follow `dev-flow:tdd`: one behavior, clear name, test at a public seam with real code (no mocks unless unavoidable).
-3. **Verify RED** — run the test, confirm it fails for the right reason (feature missing, not a typo). Passes immediately → the test is wrong; fix it before implementing.
-4. **GREEN** — implement the minimal code to pass. Don't add behavior the test doesn't require (YAGNI). Keep it clean as you write — small single-purpose functions, descriptive names, no magic numbers; `dev-flow:review`'s clean-code pass (step 7) is the backstop checklist, not a license to defer. Check the task's known docs; if repair is needed, use the explicit in-flow procedure above and wait for user confirmation before applying.
-5. **Verify GREEN** — run the test, confirm it passes and no other test broke, including checks for the task's confirmed documentation edits.
+2. **RED** — write the failing test for the task's behavior. Follow `dev-flow:tdd`: one behavior, clear name, test at a public seam with real code (no mocks unless unavoidable). Use the existing pure documentation or other no-test exemptions, record the applicable project check, and never invent a test.
+3. **Verify RED** — follow `dev-flow:tdd`'s **Verify RED** for failures, unexpected passes, and blockers. Record the expected RED in the ordered history.
+4. **GREEN** — implement the minimal code to pass. Don't add behavior the test doesn't require (YAGNI). Keep it clean as you write — small single-purpose functions, descriptive names, no magic numbers; `dev-flow:review`'s clean-code pass (step 7) is the backstop checklist, not a license to defer. Check the task's known docs; if repair is needed, use the explicit in-flow procedure above and wait for user confirmation before applying. After each related implementation or repair, automatically rerun the same authorized test and append the result to the ordered history before the next edit.
+5. **Verify GREEN** — use the automatic rerun result from step 4 without running the test again. Confirm it passes and that no other test broke, including checks for the task's confirmed documentation edits. Record PASS only from a real successful run, and keep earlier failures in the history. If the implementation or repair changed, rerun automatically before recording PASS.
 6. **Commit** — stage the task's files explicitly, commit via `dev-flow:commit` (Conventional Commits, no AI attribution). Fallback: follow the same rules inline.
 7. **Update the state file** (shared rules above).
 
 ## Subagent dispatch — per-task loop (`session` / `claude:<name>` / `cli:<tool>/<model>`)
 
-Per-task subagent isolation: the implementer sees only its task, you stay clean for coordination. Use the routing reference’s isolated-worker brief boundary; this skill supplies only the task-specific inputs.
- Artifacts (briefs, reports) go under `docs/features/.sdd/<feat-name>/` — gitignored, same folder as everything else; cleanup at "After all tasks" preserves any report or **brief** still cited by the run's verification evidence, review reports, or open repair findings.
-
-**Context lifecycle (from the state file's Implementer context pick):** `per-task` runs the loop below as-is. Under `shared`, the first dispatch **starts the worker**; each later task is a **follow-up to that same worker** — the conversation carries the tasks' shared context (exact symbols, wording, decisions) instead of being rebuilt per dispatch. The loop shape is otherwise identical: one task at a time, and every task keeps its own brief, its own TDD cycle, its own report, and your coordinator check — shared context never merges task verification or report boundaries.
-
-For a confirmed local route such as Ollama, include **Local implementer verification** in the task brief.
-
-For each unchecked task, in order:
-
-1. **Write the brief** to `docs/features/.sdd/<feat-name>/task-N-brief.md` — the task's full text from the plan plus exact values (signatures, test cases, magic strings) the implementer must use verbatim. The brief is the single source of requirements; the dispatch prompt points to it, not the whole plan. Give fresh workers only the project links or excerpts needed for that task. On a `shared` follow-up, **do not re-send shared guidance already delivered and unchanged** (the worker has it); a follow-up brief carries only what changed since the last dispatch or could not be confirmed as delivered — if delivery of some prior guidance can't be confirmed, reload it rather than assume. This mirrors #107's context-reuse rules: reuse unchanged guidance, reload on change or on losing the ability to establish the version.
-2. **Before every dispatch — live recheck**: current branch equals the state's Base branch; note HEAD; check `git status --short` for dirty paths relevant to the task. On a `shared` **follow-up**, also re-confirm the existing worker is reachable (a follow-up to a lost worker is a stop, not a silent restart); the first `shared` dispatch *creates* the worker — host/model capability was verified at the pick, and each `per-task` dispatch creates a fresh worker by definition. Update the brief for what changed; never treat the orchestrator's memory as a substitute for live evidence.
-3. **Dispatch the implementer** with: (a) one line on where this task fits; (b) the brief path ("read this first — your requirements"); (c) interfaces/decisions from earlier tasks the brief can't know; (d) a report-file path `docs/features/.sdd/<feat-name>/task-N-report.md` and the report contract (full report written there; the coordinator reads it before acting; returns only status, commits, one-line test summary, concerns, the report path, and an **Execution model** line recording the configured native selection or explicit session default — never an actual backend identifier unless the tool exposes one). Dispatch with the selected lane's existing model rule. For native Codex implementation, use the confirmed choice through `## Model routing` and never choose a different model from task shape. In the dispatch prompt: "Follow clean code as you write — small single-purpose functions, descriptive names, no magic numbers; manage errors where the plan expects failure." Implementers follow `dev-flow:tdd` for their test cycle (watch the test fail first; honest assertions at public seams). **Never dispatch more than one implementer in parallel or while another writer could still act** — serial is a correctness rule (rationale in the "What not to do" entry below), and only one writer exists at any moment (a waiting task must not write or commit).
-4. **Handle the report:**
-   - **DONE** → review (step 5).
-   - **DONE_WITH_CONCERNS** → read concerns; address correctness/scope ones before review, note observations and proceed.
-   - For a custom adapter, finalize a valid **NEEDS_CONTEXT** report as `needs_context` or a valid ordinary implementation failure report as `worker_failed` through the [custom attempt interface](../../references/custom-cli-adapters.md#durable-custom-cli-attempt-interface). Record the terminal disposition and stop the task.
-   - For other subagent lanes, **NEEDS_CONTEXT** or an ordinary implementation failure → follow `references/model-routing.md`'s one diagnostic recovery for the same issue. Before dispatch, read and update the existing execution note and task report with the stable issue identity, original error, diagnosis, revised bounded brief, recovery-used marker, and result. Confirm diagnostic capability; if unconfirmed, stop and report. The one recovery retry retains the same confirmed model and other routing. The native selection stays unchanged; Claude Code and CLI keep their existing model rules, without automatic escalation. Send the revised handoff to the original worker using unchanged context, lane, and backend. If resume shows this same issue already used its opportunity, or the worker cannot receive the handoff, stop and report. A failed revised handoff also stops; a distinct root cause gets its own identity and is evaluated separately.
-   - **BLOCKED** from quota, identity, permissions, model/tool unavailability, or failed dispatch → preserve the original reason and stop immediately; these do not consume recovery. Never substitute a model, context, lane, or backend. Other blocked outcomes (task too large or plan defect) are surfaced or split only as the plan permits; no automatic model escalation or coordinator takeover.
-5. **Review the task yourself** — you hold cross-task context the implementer lacks.
-   - For a custom adapter, follow [Review a custom implementer result](../../references/custom-cli-adapters.md#review-a-custom-implementer-result) before authorizing finalization. Include the active claim when handing off an in-flow documentation fix.
-   - For other subagent lanes, read `git diff <BASE>..HEAD`, where BASE is the commit before the implementer ran.
-
-   Check task compliance, scope, integration with earlier tasks, leftover code, and known documentation. Confirm tests assert real behavior and failed for the expected reason before the fix. Use the explicit in-flow `dev-flow:doc-fix` procedure for required documentation edits. This task check precedes the independent step 7 review. Advance to step 6 after approval. For a rejected custom result, use its one-shot disposition. For other subagent lanes, follow the same bounded diagnostic-recovery rule with the original implementer.
-6. **Commit** — for a custom adapter, finalize the approved report and commit intent through the shared helper. Use its terminal record and commit SHA. For other routes, stage the task's files explicitly and commit via `dev-flow:commit`. A compliant implementer commit may be kept.
-7. **Update the state file** (shared rules above) — under `shared`, include the worker handle (how to reach it) and the current task scope in the execution note, so a resume or repair can recheck against live state.
-
-Keep your own context clean: everything you paste into a dispatch and everything a subagent prints back stays resident. Hand artifacts over as files (brief, report), not inline dumps.
+For every subagent task, read and follow [Worker dispatch and recovery](references/worker-loop.md). Stop if unavailable.
 
 ## Local implementer verification
 
@@ -148,8 +131,8 @@ These rounds run inside the same worker invocation. Use the existing custom atte
 
 ## After all tasks
 
-- In dev-flow mode, run every required task, integration, known documentation, and project-mandated check. Only hand off when every required check shows `PASS`. A `FAIL` or `NOT RUN` required check blocks here in execute. Do not run the full test + lint suite here unless the project mandates it; if it is mandated, run it and record that result, then Step 6 still runs a fresh tester gate.
-- Update **Last verification** with the exact scope and results: the commands run, `PASS/FAIL/NOT RUN` per required check, and the Step 5 evidence scope. In dev-flow, record task, integration, known documentation, and project-mandated checks, then hand off to Step 6 for the full suite, lint, and honesty scan. In standalone mode, run the full test + lint suite yourself before claiming done.
+- In dev-flow mode, run every required task, integration, known documentation, and project-mandated check. Only hand off when every required check shows `PASS`. A `FAIL`, `NOT RUN`, or `BLOCKED` required check blocks here in execute. Use the existing pure documentation or other no-test exemptions to record applicable project checks instead of inventing RED. Do not run the full test + lint suite here unless the project mandates it; if it is mandated, run it and record that result. Hand off only after Step 5 checks are green to the independent Step 6, which runs the full suite, lint, and honesty scan with a fresh tester.
+- Update **Last verification** with the exact scope and results: the commands run, `PASS/FAIL/NOT RUN` per required check, and the Step 5 evidence scope. In dev-flow, record task, integration, known documentation, and project-mandated checks, then hand off to Step 6 for the full suite, lint, and honesty scan. In standalone mode, run the full test + lint suite yourself where the project requires lint, plus every other project-required check; use only the existing authorized test exemptions.
 - In subagent-dispatch lanes (`session`/`claude:`/`cli:`): `docs/features/.sdd/<feat-name>/` (and `.routing/<feat>/` on the cli lane) is no longer needed for dispatch — but check before deleting: any **report or brief** still cited by the run's verification evidence, review reports, or open repair findings **stays**, along with the linked artifacts those references need to stay readable (a cited report's requirements brief travels with it). Deleting only safe-to-delete leftovers is a plain `rm` of named leftovers — never a broader cleanup. The git history is the record for committed work, not for these local evidence chains.
 - Do **not** open the PR here — that's dev-flow step 9. Do **not** run any branch-finishing skill — this workflow's merge is manual (step 10), not a local merge.
 - Hand back to `/new-feature`: it invokes `dev-flow:test` (step 6) next, then `dev-flow:review` (step 7), then advances to step 8.

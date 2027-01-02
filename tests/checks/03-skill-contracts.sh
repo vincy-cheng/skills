@@ -8,7 +8,11 @@ for contract_fragment in \
   05-status-prose-and-review-gates \
   06-git-safeguards \
   07-context-efficiency \
-  08-task-outcomes; do
+  08-task-outcomes \
+  09-create-project-skill \
+  10-config \
+  11-recurring-work \
+  12-retrospective; do
   contract_path="tests/checks/skill-contracts/$contract_fragment.sh"
   [ -f "$contract_path" ] || { echo "FAIL: missing fragment $contract_path"; exit 1; }
   source "$contract_path"
@@ -19,8 +23,11 @@ done
 if index_link_errs=$(python3 -B - 2>&1 <<'PY'
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, "tests/lib")
+from sections import read_skill
 
-text = Path("skills/new-feature/SKILL.md").read_text()
+text = read_skill(Path("skills/new-feature/SKILL.md"))
 sections = re.search(r"^### Index file\n(.*?)^## Resume\n(.*?)^## Preflight\b", text, re.M | re.S)
 if sections is None:
     raise SystemExit("index-link-check-missing-required-headings")
