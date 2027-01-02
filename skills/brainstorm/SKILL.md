@@ -90,9 +90,9 @@ Search and research are **read-only**: when the surface is large (many directori
 
 ## Domain decisions
 
-Even a clear brief can hide a choice. Check constraints, failure modes, source data and ways to verify the result. Select concepts by their effect on the design or acceptance, with no fixed count. Give a short overview before asking about the first open decision. For each relevant concept, name it, explain it in plain language and show what changes. Skip settled questions.
+Even a clear brief can hide a choice. Check constraints, failure modes, source data and ways to verify the result. Select concepts by their effect on the design or acceptance, with no fixed count. Give a short overview before asking about the first open decision. For each relevant concept, name it, explain it in plain language and show what changes. When two behaviors are independent, let the user choose either alone or both. Ask an open question if the options would assume an unconfirmed behavior. Skip settled questions.
 
-For example, idempotency means retrying one payment request has one effect. Duplicate detection flags separate payments that look alike. Ask how a retry and a second same-amount purchase should behave. Only include behavior the user approves.
+For example, idempotency means retrying one payment request has one effect. Duplicate detection flags separate payments that look alike. Explain the risk to the user before asking for a decision. For example, a legitimate second purchase for the same amount could be flagged by mistake. Ask how a retry and a second same-amount purchase should behave. Only include behavior the user approves.
 
 Use a technical term directly when it preserves the user's meaning. If it implies a particular solution or interpretation, explain the alternatives and ask first. In Chinese, prefer familiar wording. Keep the English term when the translation is uncommon or the team uses English. Explain it in plain Chinese on first use. Keep the chosen term consistent through the spec, plan and issue.
 
@@ -121,6 +121,8 @@ Max 2-3 options per question, one line each — no long per-option explanations.
 The session is done when the frontier is empty: every branch visited, nothing left silently assumed.
 
 **Flag decomposition early.** Before detailed questions, look for independently verifiable outcomes across subsystems or within one subsystem. For each proposed slice, show how to demonstrate it and what must be available first. Ask whether to split. If the user declines the split, keep one run and one issue. Do not write an overview for a single run.
+
+Before drafting the roadmap, clarify how the outcomes interact. When one run builds on another, include a combined check in the initial roadmap that distinguishes the later result from either behavior alone.
 
 For an approved split, write `docs/features/specs/YYYY-MM-DD-<feat-name>-overview.md`. List the runs in order. For each run, record the outcome, verification method, expected result and dependencies, plus its deferred checklist. Write “None” for no dependencies. Refer to a prerequisite by work name until an issue exists. Each run has its own spec, plan and implementation cycle. Start with the first run. Carry its approved scope, checks, expected results and dependencies into its spec. Clarify gaps in older roadmaps before relying on them. Repeat for each later run when selected.
 
@@ -160,7 +162,9 @@ For architectural red-team batches, use the `red_team` step key and the shared *
 
 Write the approved spec as a concise behavior contract. Capture scope, compatibility obligations, and observable acceptance. List target paths and changed interfaces or signatures where repository evidence confirms them. Mark unresolved paths or interfaces for verification in planning. Keep implementation bodies and duplicate handoff drafts out of the spec. Aim for one page for a small change and use more space when scope, acceptance, or viability evidence needs it.
 
-Each spec defines the agreed outcome with concrete acceptance criteria. For each criterion, include an example or observable result, relevant boundaries, the evidence that can establish it, and any unresolved decision. Preserve user-approved wording and scope. A missing acceptance detail in a legacy spec is an open question: ask the user to complete the record; do not guess that the user approved it or weaken an existing condition. Evidence must match the criterion. If the environment cannot supply required UI evidence, report that limitation and leave the criterion unverified.
+Each spec defines the agreed outcome with concrete acceptance criteria. For each criterion, include an example or observable result, relevant boundaries, the evidence that can establish it, and any unresolved decision. Preserve user-approved wording and scope. Before presenting the spec, check that each agreed domain term appears verbatim in the relevant acceptance criterion alongside its observable result. Keep rejected suggestions out of requirements. For every split run, include a **Dependencies** line in the current spec itself. Name prerequisites from the roadmap or write **None** when confirmed, including for the first run.
+
+A missing acceptance detail in a legacy spec is an open question: ask the user to complete the record; do not guess that the user approved it or weaken an existing condition. Evidence must match the criterion. If the environment cannot supply required UI evidence, report that limitation and leave the criterion unverified.
 
 Write the validated design to:
 
