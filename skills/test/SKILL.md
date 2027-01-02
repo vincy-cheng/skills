@@ -40,7 +40,7 @@ Standalone mode (no state file) → there is no step 6; ask the Tester lane your
 
 ## The tester lane (dev-flow mode: read, don't ask)
 
-In dev-flow mode the orchestrator already asked the combined Roles ask at step 5 and wrote the picks to the state file's Roles block — read the Tester line and, on Codex, the saved **Codex tester model** per the [routing contract](../../references/model-routing.md#codex-tester-model); don't re-ask. A missing block or line is a skipped ask: stop and report it per `## Before starting` — never fill it in from here. For standalone selection, follow [Standalone mode](#standalone-mode).
+In dev-flow mode the orchestrator already asked the combined Roles ask at step 5 and wrote the picks to the state file's Roles block — read the Tester line and, on Codex, the saved **Codex tester model** per the [routing contract](../../references/model-routing.md#codex-tester-model); don't re-ask. A missing block or line is a skipped ask: stop and report it per `## Before starting` — never fill it in from here. For standalone selection, follow [Standalone mode](#standalone-mode-outside-dev-flow).
 
 ## Dispatch the tester subagent
 

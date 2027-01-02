@@ -219,8 +219,10 @@ review gates, risk triggers and the eleven-step lifecycle.
    an acknowledgement alone is insufficient. Reuse a handle only for
    confirmed shared implementation when continuity is verified. Inline
    applies only to explicitly selected implementation.
-4. For an explicit external request, verify terminal access, credentials,
-   isolation and permission to transmit the selected inputs. Use the
+4. For an explicit external request (including an inherited shared
+   `codex:<id>` when no verified native mapping applies), verify terminal
+   access, credentials, isolation and explicit user authorization to
+   invoke the external driver and transmit the selected inputs. Use the
    existing built-in Codex driver for a verified `codex:<id>` or
    `cli:codex/<id>` request, passing the ID as one literal argument. For
    a selected custom CLI, read [the adapter contract](custom-cli-adapters.md#custom-cli-dispatch)
@@ -258,7 +260,10 @@ error. Stop without altering the run on incompatible host or mode.
 Write the expanded route on each Roles line, never an `alias:` reference.
 On Antigravity only, `native:<tier>` (`inherit`, `flash` or `pro`) and
 `antigravity:<exact-model>` (a non-empty, stripped, printable exact model
-name) are valid for all three roles when a matching saved record is present.
+name) are valid for all three roles: in stateful in-flow Steps 5–10 they
+require a matching saved record, whereas config-only early reviews
+(`red_team`, `plan_review`) and standalone runs create no saved role
+records and validate directly from config under **Antigravity dispatch**.
 For example, store `- Tester: native:flash` for an approved `alias:fast`
 that expands to that tier, or `- Reviewer: antigravity:Gemini Neon (High)`
 for a pinned model. Keep `Request: alias:fast`, `Mode: native`,
@@ -347,7 +352,7 @@ Use `docs/features/.review/<feat>/batches/<step>/round-<N>/reviewer-<I>.md` for 
 
 Every member must return a current valid report. A failed or incomplete batch cannot clear the gate. Preserve valid partial findings without claiming clearance. A dispatch error is never a fallback vote. On resume, first recover any saved pending batch, including one paused at the wait cap. Verify its frozen inputs and selected routes still match, collect reports and completions from the saved handles, and dispatch only members that were still queued. If there is no recoverable batch, or it failed or became stale, use a fresh complete batch and current routing once the blocker is resolved. Do not reuse approvals across rounds or changed materials, and persist batch identity in local reports without adding lifecycle statuses.
 
-Apply each step's existing verdict rules: a red-team FUNDAMENTAL finding blocks; plan review requires every reviewer to pass; R5 aggregates red before yellow, blue, then green. Deduplicate displayed findings while preserving author attribution, original verdicts, and dissent. An explicit user adjudication records the user's reason as a visible exception. It does not claim unanimous approval and cannot waive unrelated blockers or dispatch failures.
+Apply each step's existing verdict rules: a red-team FUNDAMENTAL finding blocks; plan review requires every reviewer to pass; R5 aggregates red before yellow, blue, then green. Cap automatic rework loops for `red_team` and `plan_review` at 2 rework rounds (3 dispatch batches total); if any reviewer still blocks after round 2, stop rerunning and present all findings and dissent to the user. Deduplicate displayed findings while preserving author attribution, original verdicts, and dissent. An explicit user adjudication records the user's reason as a visible exception (clearing that finding without forcing another rerun). It does not claim unanimous approval and cannot waive unrelated blockers or dispatch failures.
 
 ## Codex implementer model
 

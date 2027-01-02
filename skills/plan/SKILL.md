@@ -43,11 +43,11 @@ docs/features/plans/YYYY-MM-DD-<feat-name>.md
 
 In this order:
 
-1. **Overview** — one paragraph; what changes end-to-end; links the spec (a `docs/features/specs/YYYY-MM-DD-<feat-name>-design.md` path — never linked from committed files).
+1. **Overview** — one paragraph; what changes end-to-end; links the spec (a `docs/features/specs/YYYY-MM-DD-<feat-name>-design.md` path — never linked from committed files). For a split feature, include the current run's outcome, verification method, expected result, and `Dependencies` line (including explicit "None").
 2. **Global Constraints** — rules every task inherits: conventions, never-commit rules, commit style, suite-green requirement, and confirmed repository verification commands. Resolve spec paths and interfaces marked for verification against the repository before assigning them to tasks. Flag any required command that still needs confirmation.
    - **Acceptance preflight:** Apply only to a critical check that depends on an unconfirmed environment.
    - Reuse current evidence; do not rerun it.
-   - Try the smallest representative path before approval.
+   - Try the smallest authorized, read-only representative path before approval; never mutate unapproved or production data.
    - Example: the test account can sign in, the fixture is available, and the browser can inspect the state.
    - The proposed feature may still be absent.
    - Record setup, entry point, observation, expected evidence, and blocker.
@@ -111,6 +111,7 @@ For independent review, resolve `plan_review` through **Shared role routing** an
 
 - **Codex:** resolve the active-host `codex_reviewers.plan_review` group first, then a literal shared `codex:<model>` request from config `roles.reviewer`, then `codex_reviewer_model` per **Codex reviewer model** in that reference, then the session default. Ignore unprefixed Claude lanes, including `cli:codex/<model>`. Validate each native model before dispatch. Invalid or unavailable routes → BLOCKED without fallback. Standalone mode reads the target repo's config without a lane ask.
 - **Claude Code:** resolve the active-host `reviewers.plan_review` group first; when absent, preserve config `roles.reviewer` (`session` when unset) and the existing standalone ask, with a literal `codex:<model>` request resolved through **Shared role routing**. A configured external reviewer follows [Custom CLI dispatch](../../references/custom-cli-adapters.md#custom-cli-dispatch) with read-only permissions and the same independent review report. Invalid or unavailable routes → BLOCKED stop-and-ask, never a silent downgrade.
+- **Antigravity:** resolve the active-host `hosts.antigravity.reviewers.plan_review` or `shared_reviewers.plan_review` group first, then `hosts.antigravity.roles.reviewer`, then a shared `codex:<model>` or alias default under **Antigravity dispatch** (config-only, no saved role records). Require enforced read-only review; invalid or unsupported routes → BLOCKED without fallback.
 
 **Checklist — judgment only.** Each reviewer reports separate coverage/order and adversarial outcomes against the same spec and plan. Coverage checks whether the task list covers the spec, whether order and dependencies are sound, and whether work is missing or out of scope. Adversarial quality checks failure modes, unnecessary complexity, simpler alternatives, domain constraints, and whether the plan solves the right problem. The reviewer does **not** re-run the contract-shaped checks above — `## Self-review` owns Risk-line, Flow-chart, and verbatim-copyable presence.
 

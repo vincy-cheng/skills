@@ -33,7 +33,7 @@ A reader (human or agent) should understand the *what*, *boundaries*, *done-stat
 4. **Publish** with `gh issue create` (heredoc). Capture the URL and issue number.
 5. **Offer a branch** (see Branches) if the repo's workflow calls for one. Only if the user accepts.
 
-Before presenting the draft, compare its acceptance criteria with the plan. Verify that each approved domain term appears verbatim alongside its observable result. Exclude rejected proposals from requirements. For a split feature, include the current outcome, verification method, expected result and dependencies from the plan. Put the check in Acceptance criteria. List prerequisites under Dependencies, using work names for issues without numbers. Write “None” for a confirmed empty list. Clarify missing information before drafting.
+Before presenting the draft, compare its acceptance criteria with the plan. Verify that each approved domain term appears verbatim alongside its observable result. Copy each user-confirmed unverified acceptance preflight path and its blocker into `## Acceptance criteria`. Exclude rejected proposals from requirements. For a split feature, include the current outcome, verification method, expected result and dependencies from the plan. Put the check in Acceptance criteria. List prerequisites under Dependencies, using work names for issues without numbers. Write “None” for a confirmed empty list. Clarify missing information before drafting.
 
 **One-issue-ahead.** When operating inside a dev-flow run whose state-file References carry an Overview path, open an issue only for the **imminent** run — later runs stay in the overview spec (pre-opened issues go stale when direction shifts mid-way). Standalone use (no state file, no Overview) is unaffected — never refuse a plain issue request.
 
@@ -58,7 +58,8 @@ Prior context: related issues (`#NN`), relevant commits, external links. **Do NO
 Add as top-level `##` sections, in this order:
 
 - **## Out of scope** — after Scope. Explicit non-goals. The best defense against scope creep: a future reader can't tell what you *meant* to exclude. Name adjacent things someone might tack on, and say they go in a separate issue.
-- **## Acceptance criteria** — after Expected behavior. A `- [ ]` checklist of concrete, checkable outcomes. Expected behavior is the narrative; this is the *tests*. If you can't write a checkable item for part of it, that part is under-specified — tighten it.
+- **## Dependencies** — after Out of scope (required for split features). List prerequisites from the plan using issue numbers or work names, or write `None` when confirmed empty.
+- **## Acceptance criteria** — after Expected behavior (required whenever a spec or plan exists). A `- [ ]` checklist of concrete, checkable outcomes, including any user-confirmed unverified acceptance preflight path and its blocker. Expected behavior is the narrative; this is the *tests*. If you can't write a checkable item for part of it, that part is under-specified — tighten it.
 - **## Tasks** — after References. A `- [ ]` implementation breakdown. Only if the decomposition is real — a wishful list is worse than none.
 
 When in doubt, prefer a tight issue over a complete-looking one. Short and honest triages better than long and padded.

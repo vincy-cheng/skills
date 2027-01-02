@@ -47,6 +47,7 @@ For the selected problem, consider these options in order:
 3. Lint: add or change a rule for a statically detectable problem.
 4. Automated tests: add a check for behavior that types and lint cannot express.
 5. Short documentation: add brief guidance for knowledge that code cannot enforce.
+6. Package a repeated workflow (below): recommend `dev-flow:create-project-skill` when the recurring friction is a multi-step workflow best solved by a reusable skill.
 
 Explain how the chosen option addresses the observed problem. State why every earlier option is unsuitable.
 
@@ -66,4 +67,4 @@ Distinguish predictions from measured results. Label expected savings as predict
 
 Present the report in the conversation by default; do not write any file unless the user explicitly asks to save the report. Write a Markdown report only when the user explicitly asks to save it.
 
-If saving is requested without a path, ask for the path before writing. Write only the requested report. Do not update workflow state or other files. If writing fails, explain the reason, keep the complete report in the conversation, and do not claim it was saved.
+If saving is requested without a path, ask for the path before writing. Reject symlinks and paths outside the workspace or inside `.dev-flow/` and `docs/features/.feature-states/`; if the target file already exists, require explicit overwrite confirmation before writing. Write only the requested report. Do not update workflow state or other files. If writing fails, explain the reason, keep the complete report in the conversation, and do not claim it was saved.

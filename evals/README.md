@@ -34,6 +34,8 @@ Claude Code and Antigravity. Run it separately from the automated suites.
 
 [Retrospective](retrospective/README.md) gives manual synthetic cases for recurrence, intervention choice, the project-skill handoff, privacy and explicit saves.
 
+[TDD automatic reruns](tdd/automatic-rerun.md) checks authorized rerun selection, failure reporting, and independent verification boundaries.
+
 ## How to run
 
 Target the plugin by **path**, not name, and the suite via `--eval-dir` below

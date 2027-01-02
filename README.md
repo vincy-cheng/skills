@@ -38,7 +38,7 @@ The native package shares the same skills. Generated project skills remain indep
 
 | Check | App 2.43.1 | CLI 1.6.4 |
 |---|---|---|
-| Clean package validation | No App result | Strict validation passed on pre-hook package; re-verify with `hooks.json` |
+| Clean package validation | No App result | Strict validation passed with `hooks.json` (19 skills, 1 hook; 0 errors/warnings) |
 | Global install, update and skill discovery | Unverified | Unverified |
 | Native child in an isolated pre-install probe | Unverified | Fresh child observed, invalid model rejected |
 | Enforced read-only review | Unverified | Unverified, review blocked |

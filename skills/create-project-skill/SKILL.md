@@ -63,7 +63,7 @@ Before deciding what can run automatically, inspect the actual command and its i
 
 Mark a step pending verification with its reason when it is unknown, needs credentials, requires an extra environment or service, needs approval, or has side effects. Do not execute it to discover what it does. A missing credential or prerequisite is pending work. An authorized read-only check that runs and fails is a failure, and a failed check is never labeled passed.
 
-When a check fails, clarify the failure, correct the cause, and recheck or stop. Do not work around a failure with a side-effectful command.
+When a check fails, clarify the failure, correct the cause in the draft without editing repository files, and recheck or stop. Do not work around a failure with a side-effectful command.
 
 Keep validation history only in the conversation. Do not save, store, or persist validation history in generated files or local evidence. Redact secrets and other sensitive data before reporting. Report verified outcomes, each pending item with its reason, and each failure.
 
