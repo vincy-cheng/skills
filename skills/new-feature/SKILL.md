@@ -132,9 +132,9 @@ Two gitignored files under `docs/features/.feature-states/` (the whole `docs/fea
 
 ## Roles
 
-- Implementer: <inline | session | claude:<name> | cli:<tool>/<model> | codex:<model>>
-- Tester: <session | claude:<name> | cli:<tool>/<model> | codex:<model>>
-- Reviewer: <session | claude:<name> | cli:<tool>/<model> | codex:<model>>
+- Implementer: <inline | session | claude:<name> | cli:<tool>/<model> | codex:<model> | native:<tier> | antigravity:<exact-model>>
+- Tester: <session | claude:<name> | cli:<tool>/<model> | codex:<model> | native:<tier> | antigravity:<exact-model>>
+- Reviewer: <session | claude:<name> | cli:<tool>/<model> | codex:<model> | native:<tier> | antigravity:<exact-model>>
 
 ## Saved role records
 
@@ -151,6 +151,9 @@ Two gitignored files under `docs/features/.feature-states/` (the whole `docs/fea
 - Plan: <path or _(pending)_>
 - Issue: <#NN or _(pending)_>
 - PR: <#NN or _(pending)_>
+
+## Execution & verification history
+_(optional — append Step 5 execution notes and ordered verification attempts here so header fields stay at the top of the file)_
 ```
 
 
@@ -190,22 +193,22 @@ Apply brainstorm's [domain decisions](../brainstorm/SKILL.md#domain-decisions) e
 If the user's request references an idea folder, the skill ingests its docs as the established brief and the run records the folder path in References. Record the Overview path in References when brainstorm creates a roadmap for an approved split or when a run starts from that roadmap. Carry the selected run’s checks and dependencies through its spec, plan and issue.
 
 ## Step 2 — Spec (local only)
-
-Before Step 2, read and follow [Spec validation](references/spec-check.md). Stop if unavailable.
+**Gate:** `brainstorm` → set `spec`.
+After the gate passes, read and follow [Spec validation](references/define.md#step-2-spec-validation). Stop if unavailable.
 
 ## Step 3 — Plan
-
-Before Step 3, read and follow [Planning gate](references/planning.md). Stop if unavailable.
+**Gate:** incoming `spec`.
+After the gate passes, read and follow [Planning gate](references/define.md#step-3-planning-gate). Stop if unavailable.
 
 ## Step 4 — Create issue
-
-Before Step 4, read and follow [Issue gate](references/issue.md). Stop if unavailable.
+**Gate:** incoming `planning`.
+After the gate passes, read and follow [Issue gate](references/define.md#step-4-issue-gate). Stop if unavailable.
 
 ## Step 5 — Execute tasks (TDD)
 
 Before Step 5, read and follow [Execution and roles](references/execution.md). Stop if unavailable.
 
-Step 5 keeps an ordered verification history in the existing run state. Record the command and source once; each attempt references them and records its result and key reason. Use `PASS`, `FAIL`, and `NOT RUN`, add a separate `BLOCKED` reason for environment, data, or permission gaps, and label expected TDD red `FAIL (expected RED)`. Redact sensitive values in all chat, including follow-up replies, reports, and stored evidence. A latest PASS never overwrites earlier failures or the expected RED. Expected RED does not count toward the local implementer's two repair rounds. Preserve existing authorized test exemptions, including pure documentation or other no-test work, and keep applicable project checks. Every required Step 5 check must be `PASS` before handing off to the independent Step 6 full suite, lint, and honesty scan. The automatic rerun result is the GREEN evidence; do not invoke the test again just to verify it.
+Step 5 keeps an ordered verification history in the existing run state. Record the command and source once; each attempt references them and records its result and key reason. Use `PASS`, `FAIL`, and `NOT RUN`, add a separate `BLOCKED` reason for environment, data, or permission gaps, and label expected TDD red `FAIL (expected RED)`. Redact sensitive values in all chat, including follow-up replies, reports, and stored evidence. A latest PASS never overwrites earlier failures or the expected RED. Expected RED does not count toward the local implementer's two repair rounds. Preserve existing authorized test exemptions, including pure documentation or other no-test work, and keep applicable project checks. Every required Step 5 check must be `PASS` before handing off to the independent Step 6 full suite, lint, and honesty scan, except a user-confirmed unverified acceptance preflight path from the plan, which remains recorded as `BLOCKED (approved preflight path)` and carries forward to Steps 6–11. The automatic rerun result is the GREEN evidence; do not invoke the test again just to verify it.
 
 ## Step 6 — Test (fresh subagent)
 **Gate:** `execute` → set `test` before invoking `dev-flow:test`. **No model ask here** — the Tester's lane and native model choice were settled by the step-5 combined Roles ask. Roles block missing/empty → stop: return to step 5 to complete the ask (the entry read-gate in `dev-flow:test` also stops on it). Then invoke `dev-flow:test`: it reads the Roles block silently, resolves the Tester route through **Shared role routing**, **Host capabilities**, and **Saved role records** at every dispatch and retry, and dispatches a fresh tester subagent on the Tester lane — the tester runs the full test suite + lint (hard gate) and a test-honesty scan (per the test skill's pattern list), writes a color-coded report to `docs/features/.test/<feat-name>/test-report.md`, and returns **green / red**:
@@ -213,12 +216,12 @@ Step 5 keeps an ordered verification history in the existing run state. Record t
 - **Red** → do not advance; red-loop rewind (per *The hard gate*) back to step 5 with the findings.
 
 ## Step 7 — Review (fresh subagent)
-
-Before Step 7, read and follow [Risk and review](references/review.md). Stop if unavailable.
+**Gate:** `test` → set `review` before invoking `dev-flow:review`.
+After the gate passes, read and follow [Risk and review](references/verify.md#step-7-risk-and-review). Stop if unavailable.
 
 ## Step 8 — Documentation consistency checkpoint
-
-Before Step 8, read and follow [Documentation checkpoint](references/documentation.md). Stop if unavailable.
+**Gate:** First entry is `review` → set `doc-fix`, as in the gate table.
+After the gate passes, read and follow [Documentation checkpoint](references/verify.md#step-8-documentation-checkpoint). Stop if unavailable.
 
 ## Step 9 — Open or update PR
 

@@ -54,14 +54,10 @@ generator=skills/create-project-skill/SKILL.md
   bad "silent exclusions and separate script consent must be explicit"
 
 # Standalone project guidance snippet for AGENTS.md outside dev-flow.
-snippet_body=$(awk '
-  /^## Project guidance snippet/ {in_sec=1; in_fence=0; next}
-  in_sec && /^```/ {in_fence=!in_fence}
-  in_sec && !in_fence && /^## / {in_sec=0}
-  in_sec {print}
-' "$rules")
+snippet_file=skills/document-structure/references/recurring-work-snippet.md
+snippet_body=$([ -f "$snippet_file" ] && cat "$snippet_file" || true)
 if [ -z "$snippet_body" ]; then
-  bad "recurring work rules missing: ## Project guidance snippet"
+  bad "recurring work snippet missing: $snippet_file"
 else
   for req in \
     'at least two independent occurrences' \
@@ -106,7 +102,7 @@ if [ -z "$doc_guidance" ]; then
   bad "document-structure missing: ### Recurring-work improvement guidance (opt-in)"
 else
   for req in \
-    'references/recurring-work.md#project-guidance-snippet' \
+    'references/recurring-work-snippet.md' \
     'opt-in' \
     'before update mode'\''s map scoping shortcut' \
     'Scoped `AGENTS.md`-only' \

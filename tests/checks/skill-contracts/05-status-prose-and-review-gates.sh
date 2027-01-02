@@ -21,7 +21,7 @@ resume_text = resume.group(1) if resume else ""
 step2_text = step2.group(1) if step2 else ""
 step3_text = step3.group(1) if step3 else ""
 step8_text = step8.group(1) if step8 else ""
-step8_gate = re.search(r"^\*\*Gate:\*\*(.*)$", step8_text, re.M)
+step8_gate = re.search(r"^\*\*Gate:\*\*(.*?)(?=^\*\*Missing documentation|\Z)", step8_text, re.M | re.S)
 step8_gate_text = step8_gate.group(1) if step8_gate else ""
 hard_gate = re.search(r"^## The hard gate\b(.*?)(?=^## Resume\b)", nf, re.M | re.S)
 hard_gate_text = hard_gate.group(1) if hard_gate else ""
@@ -237,7 +237,7 @@ PLAN_SKILL="skills/plan/SKILL.md"
 $G -q '## Plan review pass' "$PLAN_SKILL" || pr_errs="$pr_errs plan:no-review-pass-section"
 $G -q 'roles.reviewer' "$PLAN_SKILL" || pr_errs="$pr_errs plan:no-reviewer-key"
 $G -q 'needs-rework' "$PLAN_SKILL" || pr_errs="$pr_errs plan:no-binary-verdict"
-NF_SKILL="skills/new-feature/references/planning.md"
+NF_SKILL="skills/new-feature/references/define.md"
 $G -q 'Plan review pass' "$NF_SKILL" || pr_errs="$pr_errs new-feature:no-pass-note"
 CGI_SKILL="skills/create-github-issue/SKILL.md"
 $G -q 'Plan review pass' "$CGI_SKILL" || pr_errs="$pr_errs cgi:no-standalone-gate"

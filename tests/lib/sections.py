@@ -17,9 +17,27 @@ def section(text, heading):
 # Check the rules reachable through mandatory instructions, in reading order.
 # Ordinary cross-references and optional guidance are not part of the entry.
 _REQUIRED = re.compile(
-    r"^.+?, read and follow \[[^\]]+\]\((references/[a-z-]+\.md)\)\. Stop if unavailable\.$",
+    r"^.+?, read and follow \[[^\]]+\]\((references/[a-z-]+\.md(?:#[a-z0-9-]+)?)\)\. Stop if unavailable\.$",
     re.M,
 )
+
+
+def _slug(heading):
+    return re.sub(r"[^a-z0-9 -]", "", heading.lower()).strip().replace(" ", "-")
+
+
+def _extract_subsection(text, anchor):
+    matches = list(re.finditer(r"^### ([^\n]+)\n", text, re.M))
+    for i, m in enumerate(matches):
+        slug = re.sub(r"-+", "-", _slug(m.group(1)))
+        if slug == anchor:
+            start = m.end()
+            end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
+            body = text[start:end].strip()
+            if not body:
+                raise ValueError(f"empty required reference section: #{anchor}")
+            return body
+    raise ValueError(f"missing required reference section: #{anchor}")
 
 
 def read_skill(path):
@@ -28,8 +46,12 @@ def read_skill(path):
         return text
 
     def load(match):
-        target = path.parent / match.group(1)
-        header, separator, body = target.read_text().partition("\n\n")
+        rel_path, _, anchor = match.group(1).partition("#")
+        target = path.parent / rel_path
+        raw = target.read_text()
+        if anchor:
+            return _extract_subsection(raw, anchor)
+        header, separator, body = raw.partition("\n\n")
         if not header.startswith("# ") or not separator or not body.strip():
             raise ValueError(f"invalid required reference: {target}")
         return body.rstrip()

@@ -42,7 +42,7 @@ During an explicit docs update, compare the existing `AGENTS.md` with this guida
 
 ### Recurring-work improvement guidance (opt-in)
 
-Use the canonical standalone block in [Project guidance snippet](../../references/recurring-work.md#project-guidance-snippet) so fresh ordinary coding sessions outside `dev-flow` can follow the recurring-work decision rules without reading plugin files.
+Use the canonical standalone block in [Project guidance snippet](references/recurring-work-snippet.md) so fresh ordinary coding sessions outside `dev-flow` can follow the recurring-work decision rules without reading plugin files.
 
 - **Opt-in only:** Never add this block during a default generate or update run. Apply it only when the user explicitly requests adoption or `dev-flow:bootstrap` delegates an approved opt-in.
 - **Check before scoping:** Inspect `AGENTS.md` before update mode's map scoping shortcut so adoption still runs when every map under `docs/agents/` is current.
