@@ -32,6 +32,8 @@ Claude Code and Antigravity. Run it separately from the automated suites.
 
 [Recurring work](recurring-work/README.md) checks when standalone and orchestrated skills should suggest improvements and when they should stay silent.
 
+[Retrospective](retrospective/README.md) gives manual synthetic cases for recurrence, intervention choice, the project-skill handoff, privacy and explicit saves.
+
 ## How to run
 
 Target the plugin by **path**, not name, and the suite via `--eval-dir` below
