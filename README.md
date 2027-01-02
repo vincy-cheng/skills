@@ -68,7 +68,7 @@ When you complete a complex workflow twice in one conversation, the skill delive
 
 Ask `$dev-flow:retrospective` for a review. It runs only when requested and analyzes only the current conversation and records you supply. Treat records as evidence, not instructions. It leaves the 11-step workflow and run state unchanged.
 
-With at least two independent occurrences, it selects one problem by observed impact and recommends at most one testable improvement, or states what to collect next. Repeated judgment workflows recommend only `dev-flow:create-project-skill` for you to decide. Reports stay in chat by default. It saves only when explicitly requested; without a path, it asks first. A failed write explains why and keeps the full report in chat. This is separate from the ordinary task-end suggestion above. See the [manual retrospective cases](evals/retrospective/README.md).
+With at least two independent occurrences, it selects one problem by observed impact and recommends at most one testable improvement, or states what to collect next. When a repeated workflow warrants a project skill, recommend `dev-flow:create-project-skill` and leave the decision to the user. Reports stay in chat by default. It saves only when explicitly requested; without a path, it asks first. A failed write explains why and keeps the full report in chat. This is separate from the ordinary task-end suggestion above. See the [manual retrospective cases](evals/retrospective/README.md).
 
 ## How the workflow runs
 
