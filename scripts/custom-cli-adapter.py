@@ -41,14 +41,38 @@ def parse_custom_lane(lane):
         return None
     route = lane[4:]
     adapter, separator, model = route.partition("/")
-    if not separator or not adapter.strip() or not model.strip():
+    if (not separator or not adapter or not model
+            or adapter != adapter.strip() or model != model.strip()
+            or not adapter.isprintable() or not model.isprintable()
+            or any(c.isspace() for c in adapter)):
         raise RouteError("expected cli:<adapter>/<model>")
     return adapter, model
 
 
+def _unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise RouteError("duplicate JSON key in config")
+        result[key] = value
+    return result
+
+
 def read_config(config_path):
+    path = Path(config_path)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     try:
-        config = json.loads(Path(config_path).read_text())
+        fd = os.open(path, flags)
+        with os.fdopen(fd, encoding="utf-8") as stream:
+            st = os.fstat(stream.fileno())
+            if not stat.S_ISREG(st.st_mode) or st.st_size > MAX_METADATA_BYTES * 4:
+                raise RouteError("cannot read valid JSON config: not a regular bounded file")
+            raw = stream.read(MAX_METADATA_BYTES * 4 + 1)
+            if len(raw) > MAX_METADATA_BYTES * 4:
+                raise RouteError("cannot read valid JSON config: file too large")
+        config = json.loads(raw, object_pairs_hook=_unique_json_object)
+    except RouteError:
+        raise
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise RouteError(f"cannot read valid JSON config: {error}") from error
     if not isinstance(config, dict):

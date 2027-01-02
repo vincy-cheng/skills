@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I -B -c \"import os,runpy,sys; r=os.environ.get('CLAUDE_PLUGIN_ROOT') or os.environ.get('PLUGIN_ROOT') or ''; p=os.path.join(r,'scripts','session-start-hook.py'); sys.argv=[p,'--host','claude-codex']; (runpy.run_path(p,run_name='__main__') if r and os.path.isfile(p) else sys.stdout.write('{}'))\"",
+            "command": "r=${CLAUDE_PLUGIN_ROOT:-${CODEX_PLUGIN_ROOT:-${PLUGIN_ROOT:-}}}; p=\"$r/scripts/session-start-hook.py\"; if [ -n \"$r\" ] && [ -f \"$p\" ]; then exec python3 -I -B \"$p\" --host claude-codex; else printf '{}\\n'; fi",
             "timeout": 10
           }
         ]

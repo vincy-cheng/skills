@@ -120,9 +120,10 @@ def run_hook(host, stdin_text="", cwd=None, env_overrides=None):
         capture_output=True,
         cwd=str(cwd or REPO_ROOT),
         env=env,
+        timeout=5,
     )
-    if proc.returncode != 0:
-        errs.append(f"nonzero-exit:{host}:rc={proc.returncode}:stderr={proc.stderr.strip()}")
+    if proc.returncode != 0 or proc.stderr != "":
+        errs.append(f"nonzero-or-stderr:{host}:rc={proc.returncode}:stderr={proc.stderr!r}")
         return None
     try:
         return json.loads(proc.stdout.strip())
@@ -189,15 +190,28 @@ with tempfile.TemporaryDirectory() as enabled_dir:
     if msg_ag != EXPECTED_LINE1:
         errs.append(f"antigravity-bad-shape-or-msg:{out_ag}")
 
-    # DEV_FLOW_SESSION_HOOK=0 opts out even in enabled dir
-    out_opt = run_hook(
-        "claude-codex",
-        json.dumps({"cwd": enabled_dir}),
+    # DEV_FLOW_SESSION_HOOK=0 / false opts out even in enabled dir
+    for opt_val in ("0", "false", "OFF"):
+        out_opt = run_hook(
+            "claude-codex",
+            json.dumps({"cwd": enabled_dir}),
+            cwd=enabled_dir,
+            env_overrides={"DEV_FLOW_SESSION_HOOK": opt_val},
+        )
+        if out_opt != {}:
+            errs.append(f"opt-out-failed:{opt_val}:{out_opt}")
+
+    # Invalid CLI args fail open with {} and exit 0
+    bad_arg_proc = subprocess.run(
+        [sys.executable, "-B", str(SCRIPT), "--host", "unknown-host"],
+        input="",
+        text=True,
+        capture_output=True,
         cwd=enabled_dir,
-        env_overrides={"DEV_FLOW_SESSION_HOOK": "0"},
+        timeout=5,
     )
-    if out_opt != {}:
-        errs.append(f"opt-out-failed:{out_opt}")
+    if bad_arg_proc.returncode != 0 or bad_arg_proc.stderr != "" or bad_arg_proc.stdout.strip() != "{}":
+        errs.append(f"invalid-args-not-fail-open:rc={bad_arg_proc.returncode}:out={bad_arg_proc.stdout!r}:err={bad_arg_proc.stderr!r}")
 
     # Malformed stdin JSON in enabled repo (via CLAUDE_PROJECT_DIR) does not crash
     out_bad_stdin = run_hook(
@@ -252,17 +266,42 @@ with tempfile.TemporaryDirectory() as sec_dir:
     (sp / "sym.state.md").symlink_to(outside_target)
     # 4) Oversized file (>16 KB) with header at top parses; buried status past 16 KB is ignored
     (sp / "header-top.state.md").write_text(
-        "- **Goal status:** review\n- **Updated:** 2026-12-30 12:00+08:00\n" + ("x" * 20000)
+        "- **Goal status:** review\n- **Updated:** 2026-12-30 12:00+08:00\n"
+        "## Tasks\n- **Goal status:** done\n- **Updated:** 2026-12-30 23:59+08:00\n"
+        + ("中" * 6000),
+        encoding="utf-8",
     )
     (sp / "buried-status.state.md").write_text(
         ("y" * 20000) + "\n- **Goal status:** execute\n- **Updated:** 2026-12-30 19:00+08:00\n"
     )
+    # 5) FIFO state file must not hang or parse
+    if hasattr(os, "mkfifo"):
+        os.mkfifo(sp / "pipe.state.md")
 
     out_sec = run_hook("claude-codex", json.dumps({"cwd": sec_dir}), cwd=sec_dir)
     ctx_sec = out_sec.get("hookSpecificOutput", {}).get("additionalContext", "") if isinstance(out_sec, dict) else ""
     sec_lines = ctx_sec.split("\n")
     if sec_lines != [EXPECTED_LINE1, "Active dev-flow runs: header-top (review)"]:
         errs.append(f"security-hardening-mismatch:got={sec_lines!r}")
+
+with tempfile.TemporaryDirectory() as tz_dir:
+    sp = Path(tz_dir) / "docs" / "features" / ".feature-states"
+    sp.mkdir(parents=True)
+    (sp / "earlier-plus8.state.md").write_text("- **Goal status:** execute\n- **Updated:** 2026-12-30 10:00+08:00\n")
+    (sp / "later-utc.state.md").write_text("- **Goal status:** review\n- **Updated:** 2026-12-30 09:00+00:00\n")
+    out_tz = run_hook("claude-codex", json.dumps({"cwd": tz_dir}), cwd=tz_dir)
+    ctx_tz = out_tz.get("hookSpecificOutput", {}).get("additionalContext", "") if isinstance(out_tz, dict) else ""
+    if "Active dev-flow runs: later-utc (review), earlier-plus8 (execute)" not in ctx_tz:
+        errs.append(f"tz-sort-mismatch:{ctx_tz!r}")
+
+with tempfile.TemporaryDirectory() as symcfg_dir:
+    outside_cfg = Path(symcfg_dir) / "outside.json"
+    outside_cfg.write_text("{}\n")
+    (Path(symcfg_dir) / ".dev-flow").mkdir()
+    (Path(symcfg_dir) / ".dev-flow" / "config.json").symlink_to(outside_cfg)
+    out_symcfg = run_hook("claude-codex", json.dumps({"cwd": symcfg_dir}), cwd=symcfg_dir)
+    if out_symcfg != {}:
+        errs.append(f"symlinked-config-not-ignored:{out_symcfg!r}")
 
 with tempfile.TemporaryDirectory() as symdir_ws:
     sym_target_dir = Path(symdir_ws) / "real_states"
@@ -405,6 +444,7 @@ else:
 def run_shell_command(cmd, stdin_text, cwd, env_overrides):
     env = os.environ.copy()
     env.pop("CLAUDE_PLUGIN_ROOT", None)
+    env.pop("CODEX_PLUGIN_ROOT", None)
     env.pop("PLUGIN_ROOT", None)
     env.pop("CLAUDE_PROJECT_DIR", None)
     env.pop("DEV_FLOW_SESSION_HOOK", None)
@@ -420,9 +460,10 @@ def run_shell_command(cmd, stdin_text, cwd, env_overrides):
         capture_output=True,
         cwd=str(cwd),
         env=env,
+        timeout=5,
     )
-    if proc.returncode != 0:
-        return None, f"rc={proc.returncode}:stderr={proc.stderr.strip()}"
+    if proc.returncode != 0 or proc.stderr != "":
+        return None, f"rc={proc.returncode}:stderr={proc.stderr!r}"
     try:
         return json.loads(proc.stdout.strip()), None
     except Exception as exc:
@@ -438,7 +479,7 @@ with tempfile.TemporaryDirectory() as enabled_dir, tempfile.TemporaryDirectory()
         if " -I " not in cc_command:
             errs.append(f"cc-cmd-missing-isolated-flag:{cc_command!r}")
         stdin_cc = json.dumps({"cwd": enabled_dir})
-        for env_key in ("CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"):
+        for env_key in ("CLAUDE_PLUGIN_ROOT", "CODEX_PLUGIN_ROOT", "PLUGIN_ROOT"):
             out, err = run_shell_command(cc_command, stdin_cc, "/tmp", {env_key: str(REPO_ROOT)})
             if err or not isinstance(out, dict) or not out.get("hookSpecificOutput", {}).get("additionalContext"):
                 errs.append(f"cc-cmd-{env_key}-failed:err={err}:out={out}")

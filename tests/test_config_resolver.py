@@ -1,4 +1,7 @@
 """Exercise the resolver in disposable projects without reading user settings."""
+import contextlib
+import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -6,8 +9,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "config-resolver.py"
+_SPEC = importlib.util.spec_from_file_location("config_resolver", SCRIPT)
+RESOLVER = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(RESOLVER)
 
 
 class ResolverTests(unittest.TestCase):
@@ -26,19 +33,30 @@ class ResolverTests(unittest.TestCase):
         path.write_text(json.dumps(data), encoding="utf-8")
 
     def call(self, *args, host="codex", repo=None, error=None, value=None):
-        proc = subprocess.run(
-            [sys.executable, str(SCRIPT), *(args or ["show"]), "--repo",
-             str(repo or self.repo), "--host", host],
-            env=self.env, input=value, capture_output=True, text=True, timeout=5,
-        )
+        argv = [str(SCRIPT), *(args or ["show"]), "--repo",
+                str(repo or self.repo), "--host", host]
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        stdin = io.StringIO(value or "")
+        with mock.patch.dict(os.environ, self.env, clear=True), \
+             mock.patch.object(sys, "argv", argv), \
+             mock.patch.object(sys, "stdin", stdin), \
+             contextlib.redirect_stdout(stdout), \
+             contextlib.redirect_stderr(stderr):
+            try:
+                rc = RESOLVER.main()
+            except SystemExit as exc:
+                rc = exc.code if isinstance(exc.code, int) else 1
+        out = stdout.getvalue()
+        err = stderr.getvalue()
         if error:
-            self.assertNotEqual(proc.returncode, 0)
-            self.assertIn(error, proc.stderr)
-            self.assertNotIn("SECRET", proc.stderr + proc.stdout)
-            self.assertEqual(proc.stdout, "")
+            self.assertNotEqual(rc, 0)
+            self.assertIn(error, err)
+            self.assertNotIn("SECRET", err + out)
+            self.assertEqual(out, "")
             return
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        return json.loads(proc.stdout)
+        self.assertEqual(rc, 0, err)
+        return json.loads(out)
 
     def test_layering_and_source(self):
         self.write(self.global_file, {
@@ -455,6 +473,61 @@ class ResolverTests(unittest.TestCase):
         self.assertNotIn("SECRET", str(data))
         for other in ("claude", "antigravity"):
             self.assertNotIn("legacy_roles", self.call("show", "--explain", host=other))
+
+    def test_codex_reviewer_blocks_cli_lanes(self):
+        for cfg in (
+            {"hosts": {"codex": {"roles": {"reviewer": "cli:codex/m1"}}}},
+            {"hosts": {"codex": {"reviewers": {"main_review": ["cli:gateway/m1"]}}}},
+            {"shared_reviewers": {"main_review": ["cli:gateway/m1"]}},
+            {"models": {"c": "cli:codex/m1"}, "roles": {"reviewer": "alias:c"}},
+        ):
+            self.write(self.local, cfg)
+            self.resolve(host="codex", error="invalid")
+
+    def test_antigravity_honors_inline_implementer(self):
+        self.write(self.local, {"roles": {"implementer": "inline"}})
+        self.assertEqual(self.resolve("implementer", "execute", host="antigravity")["routes"], ["inline"])
+
+    def test_global_rejects_custom_cli_routes(self):
+        self.write(self.global_file, {"models": {"local": "cli:ollama/llama3"}})
+        self.call(error="custom cli")
+
+    def test_show_validates_models_and_legacy_roles(self):
+        self.write(self.local, {"models": {"bad": "sk-SECRET"}})
+        self.call("show", host="codex", error="invalid model alias")
+        self.write(self.local, {"codex_tester_model": "  padded  "})
+        self.assertIsNone(self.call("show", host="codex")["legacy_roles"]["tester"])
+
+    def test_top_level_codex_model_and_inherit_global_preview(self):
+        self.write(self.local, {"codex_tester_model": "old-id"})
+        data = self.call("preview", "--reset", "codex_tester_model")
+        self.assertEqual(data["remove"], [["codex_tester_model"]])
+        set_data = self.call("preview", "--set", "inherit_global", value="false")
+        self.assertEqual(set_data["set"], ["inherit_global"])
+        self.call("preview", "--scope", "global", "--set", "inherit_global", value="false", error="invalid")
+
+    def test_migrate_legacy_groups_and_repair_broken_config(self):
+        self.write(self.global_file, {
+            "hosts": {"codex": {"reviewers": {"main_review": ["codex:a", "codex:b"]}}}
+        })
+        self.write(self.local, {"codex_reviewers": {"main_review": ["a", "b"]}})
+        migrated = self.call("preview", "--migrate")
+        self.assertEqual(migrated["remove"], [["codex_reviewers", "main_review"]])
+        self.assertTrue(migrated["equivalent"])
+        self.write(self.local, {"roles": {"tester": "alias:broken"}})
+        repaired = self.call("preview", "--reset", "roles", "tester")
+        self.assertEqual(repaired["remove"], [["roles", "tester"]])
+        self.assertEqual(repaired["changes"]["codex.test"]["after"]["routes"], ["session"])
+
+    def test_cli_subprocess_smoke(self):
+        self.write(self.local, {"roles": {"tester": "codex:smoke"}})
+        proc = subprocess.run(
+            [sys.executable, "-B", str(SCRIPT), "resolve", "--repo", str(self.repo),
+             "--host", "codex", "--role", "tester", "--step", "test"],
+            env=self.env, capture_output=True, text=True, timeout=5,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(json.loads(proc.stdout)["routes"], ["codex:smoke"])
 
 
 if __name__ == "__main__":

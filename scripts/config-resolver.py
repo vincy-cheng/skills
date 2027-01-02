@@ -11,7 +11,9 @@ HOSTS = ("codex", "claude", "antigravity")
 ROLES = ("implementer", "tester", "reviewer")
 STEPS = ("red_team", "plan_review", "main_review", "focused_review")
 LEGACY_GROUPS = {"claude": "reviewers", "codex": "codex_reviewers"}
+LEGACY_ROLE_KEYS = frozenset(f"codex_{role}_model" for role in ROLES)
 GLOBAL_KEYS = {"models", "roles", "shared_reviewers", "hosts", *LEGACY_GROUPS.values()}
+MAX_CONFIG_BYTES = 262144
 
 
 class ConfigError(ValueError):
@@ -50,9 +52,13 @@ def read_config(path, scope):
                 raise ConfigError(f"changed {scope} config") from None
             with os.fdopen(fd, encoding="utf-8") as stream:
                 opened = os.fstat(stream.fileno())
-                if not stat.S_ISREG(opened.st_mode) or not os.path.samestat(before, opened):
+                if (not stat.S_ISREG(opened.st_mode)
+                        or not os.path.samestat(before, opened)
+                        or opened.st_size > MAX_CONFIG_BYTES):
                     raise ConfigError(f"changed {scope} config")
-                text = stream.read()
+                text = stream.read(MAX_CONFIG_BYTES + 1)
+                if len(text) > MAX_CONFIG_BYTES:
+                    raise ConfigError(f"unreadable {scope} config")
         finally:
             os.close(directory)
     except FileNotFoundError:
@@ -110,6 +116,12 @@ def preferences(defaults, project, host, explain=False):
                 for route in routes
             ):
                 raise ConfigError(f"invalid value in {prefix}.{key}")
+            if scope == "global":
+                for route in routes:
+                    if route.startswith("cli:"):
+                        tool = route[4:].partition("/")[0]
+                        if tool != "codex":
+                            raise ConfigError(f"custom cli route not allowed in {prefix}.{key}")
             target[name] = value
             sources[field] = f"{prefix}.{key}.{name}"
 
@@ -134,13 +146,23 @@ def preferences(defaults, project, host, explain=False):
                     routes = ["codex:" + model for model in routes]
                 if routes != groups[step]:
                     raise ConfigError(f"conflicting {scope} groups for {step}")
+    for section in ("models", "host_models"):
+        for name, route in result.get(section, {}).items():
+            if not name.strip() or name != name.strip() or not any(
+                valid_route(route, role, h)
+                for h in (HOSTS if section == "models" else (host,))
+                for role in ROLES
+            ):
+                raise ConfigError("invalid model alias definition")
     if host == "codex":
         legacy_roles = {}
         for role in ROLES:
             key = f"codex_{role}_model"
             if key in project:
                 value = project[key]
-                legacy_roles[role] = value if isinstance(value, str) else None
+                valid_legacy = (isinstance(value, str) and bool(value)
+                                and value == value.strip() and value.isprintable())
+                legacy_roles[role] = value if valid_legacy else None
                 sources[f"legacy_roles.{role}"] = f"project.{key}"
         if legacy_roles:
             result["legacy_roles"] = legacy_roles
@@ -156,8 +178,11 @@ def valid_route(route, role, host):
     if lane == "native":
         return host == "antigravity" and value in ("inherit", "flash", "pro")
     if lane == "cli":
+        if host == "codex" and role == "reviewer":
+            return False
         tool, _, model = value.partition("/")
-        return bool(tool and model and tool == tool.strip() and model == model.strip())
+        return bool(tool and model and tool == tool.strip() and model == model.strip()
+                    and not any(c.isspace() for c in tool))
     return (lane == "codex"
             or (lane == "claude" and host == "claude")
             or (lane == "antigravity" and host == "antigravity"))
@@ -195,6 +220,8 @@ def candidates(settings, project, host, step, role, saved):
     elif request and (host == "claude" or (
         host == "codex" and role != "reviewer" and
         (request == "inline" or request.startswith("cli:"))
+    ) or (
+        host == "antigravity" and role == "implementer" and request == "inline"
     )):
         yield "legacy", sources[f"roles.{role}"], [request]
     key = f"codex_{role}_model"
@@ -273,6 +300,9 @@ def same_selection(before, after):
 
 
 def preference_paths(config):
+    for key in sorted(LEGACY_ROLE_KEYS):
+        if key in config:
+            yield [key]
     for section in ("models", "roles", "shared_reviewers", "codex_reviewers", "reviewers"):
         for key in config.get(section, {}):
             yield [section, key]
@@ -288,46 +318,78 @@ def get_parent(config, path):
     return config
 
 
-def validate_path(path):
+def validate_path(path, scope="project"):
+    if len(path) == 1:
+        if scope == "project" and (path[0] in LEGACY_ROLE_KEYS or path[0] == "inherit_global"):
+            return
+        raise ConfigError("invalid preference path")
     shared = len(path) == 2 and path[0] in GLOBAL_KEYS - {"hosts"}
     specific = (len(path) == 4 and path[0] == "hosts" and path[1] in HOSTS
                 and path[2] in ("models", "roles", "reviewers"))
-    if not (shared or specific) or not path[-1].strip():
+    if not (shared or specific) or not path[-1] or path[-1] != path[-1].strip():
         raise ConfigError("invalid preference path")
     section, key = path[-2:]
     if section != "models" and key not in (ROLES if section == "roles" else STEPS):
         raise ConfigError("invalid preference field")
 
 
-def apply_set(defaults, project, target, setting):
-    validate_path(setting)
+def apply_set(defaults, project, target, setting, scope="project"):
+    validate_path(setting, scope)
     parent = target
     for key in setting[:-1]:
         parent = parent.setdefault(key, {})
     try:
-        value = json.load(sys.stdin, object_pairs_hook=unique_object)
+        raw = sys.stdin.read(MAX_CONFIG_BYTES + 1)
+        if len(raw) > MAX_CONFIG_BYTES:
+            raise ConfigError("invalid setting JSON")
+        value = json.loads(raw, object_pairs_hook=unique_object)
     except (ValueError, RecursionError):
         raise ConfigError("invalid setting JSON") from None
+    if len(setting) == 1:
+        if setting[0] == "inherit_global" and not isinstance(value, bool):
+            raise ConfigError("invalid project.inherit_global")
+        if setting[0] in LEGACY_ROLE_KEYS and (
+            not isinstance(value, str) or not value or value != value.strip() or not value.isprintable()
+        ):
+            raise ConfigError(f"invalid value in project.{setting[0]}")
     changed = []
     if setting[-1] not in parent or parent[setting[-1]] != value:
         changed = setting
         parent[setting[-1]] = value
-    return changed, [], matrix(defaults, project)
+    effective_defaults = defaults if project.get("inherit_global", True) else {}
+    return changed, [], matrix(effective_defaults, project)
 
 
-def apply_reset(defaults, project, target, reset, before):
-    validate_path(reset)
+def apply_reset(defaults, project, target, reset, before, scope="project"):
+    validate_path(reset, scope)
     parent = get_parent(target, reset)
     key = reset[-1]
     if key not in parent:
+        if before is None:
+            raise ConfigError("invalid existing configuration")
         return [], [], before
     old = parent.pop(key)
     try:
-        after = matrix(defaults, project)
+        effective_defaults = defaults if project.get("inherit_global", True) else {}
+        after = matrix(effective_defaults, project)
     except ConfigError:
         parent[key] = old
         raise
     return [], [reset], after
+
+
+def _has_inherited_equivalent(defaults, path):
+    key = path[-1]
+    if len(path) == 1 and key in LEGACY_ROLE_KEYS:
+        role = key[len("codex_"):-len("_model")]
+        return (role in defaults.get("roles", {})
+                or role in defaults.get("hosts", {}).get("codex", {}).get("roles", {}))
+    if len(path) == 2 and path[0] in LEGACY_GROUPS.values():
+        host = "codex" if path[0] == "codex_reviewers" else "claude"
+        return (key in defaults.get(path[0], {})
+                or key in defaults.get("hosts", {}).get(host, {}).get("reviewers", {})
+                or key in defaults.get("shared_reviewers", {}))
+    return key in get_parent(defaults, path)
 
 
 def apply_migrate(defaults, project, target, before):
@@ -335,14 +397,15 @@ def apply_migrate(defaults, project, target, before):
     removed = []
     for path in list(preference_paths(target)):
         parent = get_parent(target, path)
-        inherited = get_parent(defaults, path)
         key = path[-1]
-        if key not in parent or key not in inherited:
+        if key not in parent or not _has_inherited_equivalent(defaults, path):
             continue
+        inherited = get_parent(defaults, path)
         # Don't infer equivalence from a hidden or unused project choice.
         source = "project." + ".".join(path)
         active = any(source in row["sources"] for row in after.values())
-        if parent[key] != inherited[key] and (not active or path[-2] == "models"):
+        same_raw = key in inherited and parent[key] == inherited[key]
+        if not same_raw and (not active or (len(path) >= 2 and path[-2] == "models")):
             continue
         old = parent.pop(key)
         try:
@@ -363,20 +426,31 @@ def preview(defaults, project, scope, reset, setting):
         raise ConfigError("global inheritance disabled")
     if scope == "global" and not (reset or setting):
         raise ConfigError("migrate applies to project settings only")
-    before = matrix(defaults, project)
+    if setting or reset:
+        try:
+            before = matrix(defaults, project)
+        except ConfigError:
+            before = None
+    else:
+        before = matrix(defaults, project)
     target = project if scope == "project" else defaults
     if setting:
-        changed, removed, after = apply_set(defaults, project, target, setting)
+        changed, removed, after = apply_set(defaults, project, target, setting, scope)
     elif reset:
-        changed, removed, after = apply_reset(defaults, project, target, reset, before)
+        changed, removed, after = apply_reset(defaults, project, target, reset, before, scope)
     else:
         changed, removed, after = apply_migrate(defaults, project, target, before)
     if scope == "global" and (changed or removed):
         # Project overrides must not hide invalid defaults from other projects.
         matrix(defaults, {})
-    changes = {k: {"before": v, "after": after[k]} for k, v in before.items()
-               if v != after[k]}
-    return dict(scope=scope, set=changed, remove=removed, equivalent=same_selection(before, after),
+    if before is None:
+        changes = {k: {"before": None, "after": v} for k, v in after.items()}
+        equivalent = False
+    else:
+        changes = {k: {"before": v, "after": after[k]} for k, v in before.items()
+                   if v != after[k]}
+        equivalent = same_selection(before, after)
+    return dict(scope=scope, set=changed, remove=removed, equivalent=equivalent,
                 changes=changes)
 
 
